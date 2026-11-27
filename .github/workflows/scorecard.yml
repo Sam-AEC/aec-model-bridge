@@ -40,6 +40,9 @@ jobs:
         with:
           results_file: results.sarif
           results_format: sarif
+          # Branch-Protection needs a read-only token to see rulesets: a fine-grained PAT with
+          # Administration: read on this repo, stored as SCORECARD_TOKEN. Falls back without it.
+          repo_token: ${{ secrets.SCORECARD_TOKEN || github.token }}
           publish_results: true
 
       - name: Upload SARIF as a run artifact
