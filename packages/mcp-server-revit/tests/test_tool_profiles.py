@@ -18,9 +18,14 @@ from revit_mcp_server.providers.revit_jobs import RevitJobProvider
 from revit_mcp_server.jobs import JobManager
 from revit_mcp_server.security.approval import HUMAN_ONLY_TOOLS
 from revit_mcp_server.security.dispatch import gate_before, run_gated_tool
+from revit_mcp_server.security import policy as pol
+from revit_mcp_server.security import tiers
 from revit_mcp_server.security.workspace import WorkspaceMonitor
 from revit_mcp_server.registry_factory import build_registry
-from revit_mcp_server.tool_profiles import CORE_TOOLS, ToolProfile, ToolProfileBlocked, load_tool_profile
+from revit_mcp_server.tool_profiles import (
+    CORE_TOOLS, PROFILE_SWITCH_ENV, SET_TOOL_PROFILE_TOOL, ToolProfile, ToolProfileBlocked,
+    load_tool_profile, profile_exposes_more, wider_switch_allowed,
+)
 
 
 def tool(name, module_id=None, mutating=False):
@@ -309,7 +314,7 @@ def test_approval_provider_is_allowed_even_for_a_hand_built_excluding_profile():
 
 # ---- core profile: a short allowlist of tool names -----------------------------------
 
-CORE_COUNT = 58  # CORE_TOOLS (50) + the six always-visible approval tools + search_tools + context_report
+CORE_COUNT = 59  # CORE_TOOLS (50) + six approval tools + search_tools + context_report + revit_set_tool_profile
 
 
 def test_core_list_is_pinned_and_names_each_tool_once():
@@ -323,7 +328,7 @@ def test_core_exposes_only_its_list_plus_approval_tools(tmp_path):
     assert set(CORE_TOOLS) <= everything, "CORE_TOOLS names a tool that no longer exists"
     registry.freeze_tool_profile(load_tool_profile({"MCP_REVIT_TOOL_PROFILE": "core"}))
     names = {t.name for t in registry.get_all_tools()} - HUMAN_ONLY_TOOLS  # human-only tools are never listed
-    assert names == set(CORE_TOOLS) | APPROVAL_TOOLS | {"search_tools", "context_report"}
+    assert names == set(CORE_TOOLS) | APPROVAL_TOOLS | {"search_tools", "context_report", SET_TOOL_PROFILE_TOOL}
     assert len(names) == CORE_COUNT
 
 
@@ -339,7 +344,7 @@ def test_core_refuses_hidden_tools_at_dispatch_and_says_how_to_switch(tmp_path):
     gate = SimpleNamespace(claim_action=lambda *a: pytest.fail("a hidden write must not be claimed"))
     with pytest.raises(ToolProfileBlocked):
         gate_before(registry, gate, "revit_delete_element", {"element_id": 1})
-    for visible in ("revit_execute_python", "revit_set_parameters", "plan_actions"):
+    for visible in ("revit_execute_python", "revit_set_parameters", "plan_actions", SET_TOOL_PROFILE_TOOL):
         assert registry.lookup_tool(visible) is not None
 
 
@@ -425,3 +430,149 @@ def test_pyrevit_run_tool_is_hidden_until_an_addin_runner_exists(tmp_path, profi
         assert "pyrevit_bridge_plan_run_pyrevit_script" in names
     with pytest.raises(ToolProfileBlocked):
         registry.lookup_tool(run)
+
+
+# ---- runtime profile switch (revit_set_tool_profile) ---------------------------------
+
+class RecordingSession:
+    def __init__(self):
+        self.notifications = []
+
+    async def send_tool_list_changed(self):
+        self.notifications.append("notifications/tools/list_changed")
+
+
+def _wire_mcp(monkeypatch, tmp_path, profile, session=None):
+    registry, approval, jobs, *_ = build_registry(WorkspaceMonitor([tmp_path]))
+    registry.freeze_tool_profile(load_tool_profile({"MCP_REVIT_TOOL_PROFILE": profile}))
+    monkeypatch.setattr(mcp_server, "registry", registry)
+    monkeypatch.setattr(mcp_server, "approval_provider", approval)
+    monkeypatch.setattr(mcp_server, "job_manager", jobs)
+    if session is not None:
+        monkeypatch.setattr(mcp_server, "_client_session", lambda: session)
+    return registry, approval, jobs
+
+
+def _listed_names():
+    return {t.name for t in asyncio.run(mcp_server.list_tools())}
+
+
+def _call_set_profile(profile):
+    return asyncio.run(mcp_server.call_tool(SET_TOOL_PROFILE_TOOL, {"profile": profile}))
+
+
+def test_incomparable_profiles_count_as_wider():
+    providers = [
+        FakeProvider("revit", [tool("revit_get_context")]),
+        FakeProvider("speckle", [tool("speckle_foo")]),
+    ]
+    custom = ToolProfile(name="custom", include=("speckle",))
+    core = ToolProfile(name="core", tools=CORE_TOOLS)
+    assert profile_exposes_more(custom, core, providers) is True
+    assert profile_exposes_more(core, custom, providers) is True
+
+
+def test_wider_switch_allowed_only_when_env_is_exactly_one(monkeypatch):
+    monkeypatch.delenv(PROFILE_SWITCH_ENV, raising=False)
+    assert wider_switch_allowed() is False
+    monkeypatch.setenv(PROFILE_SWITCH_ENV, "true")
+    assert wider_switch_allowed() is False
+    monkeypatch.setenv(PROFILE_SWITCH_ENV, "1")
+    assert wider_switch_allowed() is True
+
+
+def test_narrow_profile_switch_is_always_allowed(tmp_path, monkeypatch):
+    monkeypatch.delenv(PROFILE_SWITCH_ENV, raising=False)
+    session = RecordingSession()
+    _wire_mcp(monkeypatch, tmp_path, "daily", session)
+    out = _call_set_profile("core")
+    text = out[0].text if isinstance(out, list) else out.content[0].text
+    assert "core" in text and "previous_profile" in text
+    names = _listed_names()
+    assert names == set(CORE_TOOLS) | APPROVAL_TOOLS | {"search_tools", "context_report", SET_TOOL_PROFILE_TOOL}
+    assert APPROVAL_TOOLS <= names
+    assert session.notifications == ["notifications/tools/list_changed"]
+    assert "revit_create_wall" not in names
+
+
+def test_same_profile_switch_is_a_no_op(tmp_path, monkeypatch):
+    session = RecordingSession()
+    _wire_mcp(monkeypatch, tmp_path, "core", session)
+    before = _listed_names()
+    out = _call_set_profile("core")
+    text = (out[0].text if isinstance(out, list) else out.content[0].text).replace(" ", "")
+    assert '"changed":false' in text and '"profile":"core"' in text
+    assert session.notifications == []
+    assert _listed_names() == before
+
+
+def test_narrow_switch_works_when_export_tier_is_off(tmp_path, monkeypatch):
+    monkeypatch.delenv(PROFILE_SWITCH_ENV, raising=False)
+    monkeypatch.delenv(pol.POLICY_ENV, raising=False)
+    monkeypatch.delenv(pol.MACHINE_POLICY_ENV, raising=False)
+    (tmp_path / "policy.yaml").write_text("blocked_tiers: [export]\n", encoding="utf-8")
+    session = RecordingSession()
+    registry, *_ = _wire_mcp(monkeypatch, tmp_path, "daily", session)
+    switch = registry.lookup_tool(SET_TOOL_PROFILE_TOOL)
+    pid = registry.lookup_tool_provider(SET_TOOL_PROFILE_TOOL).get_identity()
+    assert tiers.tier_of(SET_TOOL_PROFILE_TOOL, switch, pid) == "read"
+    assert SET_TOOL_PROFILE_TOOL in _listed_names()
+    out = _call_set_profile("core")
+    text = out[0].text if isinstance(out, list) else out.content[0].text
+    assert "core" in text
+    names = _listed_names()
+    assert SET_TOOL_PROFILE_TOOL in names
+    assert "snapshot_take" not in names
+    blocked = asyncio.run(mcp_server.call_tool("snapshot_take", {}))
+    assert blocked.isError and blocked.structuredContent["error"]["kind"] == "policy_refused"
+    assert session.notifications == ["notifications/tools/list_changed"]
+
+
+def test_widen_without_env_is_refused_and_list_is_unchanged(tmp_path, monkeypatch):
+    monkeypatch.delenv(PROFILE_SWITCH_ENV, raising=False)
+    session = RecordingSession()
+    registry, *_ = _wire_mcp(monkeypatch, tmp_path, "core", session)
+    before = _listed_names()
+    out = _call_set_profile("daily")
+    assert out.isError
+    assert out.structuredContent["error"]["kind"] == "tool_profile_blocked"
+    assert PROFILE_SWITCH_ENV in out.content[0].text
+    assert session.notifications == []
+    assert _listed_names() == before
+    with pytest.raises(ToolProfileBlocked, match=SET_TOOL_PROFILE_TOOL):
+        registry.lookup_tool("revit_create_wall")
+
+
+def test_widen_core_to_daily_with_env_sends_list_changed_and_lists_daily(tmp_path, monkeypatch):
+    monkeypatch.setenv(PROFILE_SWITCH_ENV, "1")
+    session = RecordingSession()
+    registry, approval, *_ = _wire_mcp(monkeypatch, tmp_path, "core", session)
+    expected_daily, *_ = build_registry(WorkspaceMonitor([tmp_path]))
+    expected_daily.freeze_tool_profile(load_tool_profile({"MCP_REVIT_TOOL_PROFILE": "daily"}))
+    expected = {t.name for t in expected_daily.get_all_tools()} - HUMAN_ONLY_TOOLS
+
+    out = _call_set_profile("daily")
+    text = out[0].text if isinstance(out, list) else out.content[0].text
+    assert '"profile":"daily"' in text.replace(" ", "")
+    names = _listed_names()
+    assert names == expected
+    assert APPROVAL_TOOLS <= names
+    assert "revit_create_wall" in names
+    assert SET_TOOL_PROFILE_TOOL in names
+    assert session.notifications == ["notifications/tools/list_changed"]
+    claimed = []
+    gate = SimpleNamespace(claim_action=lambda *a: claimed.append(a) or {"action_id": "test"})
+    gate_before(registry, gate, "revit_create_wall", {})
+    assert claimed
+    blocked = asyncio.run(mcp_server.call_tool("revit_create_wall", {}))
+    assert blocked.isError and blocked.structuredContent["error"]["kind"] == "approval_blocked"
+
+
+def test_set_tool_profile_is_listed_in_every_builtin_profile(tmp_path):
+    for profile_name in ("full", "daily", "core"):
+        registry, *_ = build_registry(WorkspaceMonitor([tmp_path]))
+        registry.freeze_tool_profile(load_tool_profile({"MCP_REVIT_TOOL_PROFILE": profile_name}))
+        tool = registry.lookup_tool(SET_TOOL_PROFILE_TOOL)
+        assert tool is not None and not tool.is_mutating, profile_name
+        names = {t.name for t in registry.get_all_tools()}
+        assert APPROVAL_TOOLS <= names
