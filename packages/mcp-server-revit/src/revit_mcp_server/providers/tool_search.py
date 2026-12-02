@@ -155,6 +155,12 @@ class ToolSearchProvider(AECProvider):
         name = arguments.get("profile")
         if not isinstance(name, str) or name not in PROFILE_NAMES:
             raise ValueError(f"profile must be one of: {', '.join(PROFILE_NAMES)}")
+        from .. import mcp_server
+        if mcp_server.http_mode:  # one registry serves every HTTP session: a switch would change them all
+            raise ToolProfileBlocked(
+                f"{SET_TOOL_PROFILE_TOOL} is not available over the HTTP transport: the tool profile is shared by "
+                "every session of this server. Set MCP_REVIT_TOOL_PROFILE and restart the server."
+            )
         current = getattr(self.registry, "_tool_profile", None)
         if current is None or getattr(self.registry, "_tool_snapshot", None) is None:
             raise ToolProfileBlocked(

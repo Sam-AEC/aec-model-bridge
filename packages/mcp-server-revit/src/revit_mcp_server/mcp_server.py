@@ -19,8 +19,8 @@ from mcp.types import (
 )
 
 from . import (
-    call_limits, client_roots, image_content, mcp_apps, mcp_completions, mcp_logging, mcp_prompts, mcp_resources,
-    mcp_tasks,
+    call_limits, client_roots, http_transport, image_content, mcp_apps, mcp_completions, mcp_logging, mcp_prompts,
+    mcp_resources, mcp_tasks,
 )
 
 from .elicitation import (
@@ -310,6 +310,10 @@ def _client_session() -> Any:
         return app.request_context.session
     except LookupError:
         return None
+
+
+# True while this process serves the Streamable HTTP transport (set in main()).
+http_mode = False
 
 
 async def notify_tools_list_changed() -> None:
@@ -817,6 +821,7 @@ async def main():
     profile = load_tool_profile()  # fail invalid settings before provider construction
     if profile.detail:
         logger.info(profile.detail)
+    http_settings = http_transport.settings_from_env()  # None unless MCP_REVIT_HTTP is on; refuses unsafe settings
     from .config import config
     from .usage_counts import start_counter
     counter = start_counter(config.workspace_dir)  # local file only; MCP_REVIT_USAGE_COUNTS=off disables
@@ -824,14 +829,24 @@ async def main():
     try:
         registry.usage_counter = counter
         registry.freeze_tool_profile(profile)
-        async with stdio_server() as (read_stream, write_stream):
-            await app.run(
-                read_stream,
-                write_stream,
-                app.create_initialization_options(
-                    notification_options=NotificationOptions(tools_changed=True),
-                ),
-            )
+        if http_settings is not None:
+            global http_mode
+            http_mode = True  # one registry serves every HTTP session: revit_set_tool_profile refuses
+            try:
+                logger.info("Serving MCP over Streamable HTTP on %s:%d%s", http_settings.host, http_settings.port,
+                            http_transport.MCP_PATH)
+                await http_transport.serve(app, http_settings)
+            finally:
+                http_mode = False
+        else:
+            async with stdio_server() as (read_stream, write_stream):
+                await app.run(
+                    read_stream,
+                    write_stream,
+                    app.create_initialization_options(
+                        notification_options=NotificationOptions(tools_changed=True),
+                    ),
+                )
     finally:
         counter.flush()
         await job_manager.shutdown(cancel_running=True)
@@ -852,7 +867,10 @@ def run_mcp_server():
         "AEC Model Bridge MCP server (stdio). MCP clients start it with no arguments; "
         "settings come from MCP_REVIT_* environment variables (see docs/configuration-reference.md).",
     )
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except http_transport.HttpConfigError as exc:
+        sys.exit(f"aec-model-bridge: {exc}")
 
 
 if __name__ == "__main__":

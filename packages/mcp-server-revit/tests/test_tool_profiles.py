@@ -495,6 +495,19 @@ def test_narrow_profile_switch_is_always_allowed(tmp_path, monkeypatch):
     assert "revit_create_wall" not in names
 
 
+def test_switch_is_refused_over_the_http_transport(tmp_path, monkeypatch):
+    # One registry serves every HTTP session, so a switch by one client would change the list of all.
+    session = RecordingSession()
+    _wire_mcp(monkeypatch, tmp_path, "daily", session)
+    monkeypatch.setattr(mcp_server, "http_mode", True)
+    before = _listed_names()
+    out = _call_set_profile("core")
+    text = out[0].text if isinstance(out, list) else out.content[0].text
+    assert "not available over the HTTP transport" in text
+    assert session.notifications == []
+    assert _listed_names() == before
+
+
 def test_same_profile_switch_is_a_no_op(tmp_path, monkeypatch):
     session = RecordingSession()
     _wire_mcp(monkeypatch, tmp_path, "core", session)
