@@ -74,8 +74,11 @@ This catalog lists all tools exposed by the AEC Model Bridge providers.
 
 | Tool Name | Description | Mutating? | Execution Type |
 | --- | --- | --- | --- |
+| `bcf_exchange_create_server_topic` | Create a Topic on a BCF 3. | Yes | sync |
 | `bcf_exchange_export_bcf` | Save issues (your own list and/or the recorded QA/QC issues) to a BCF 2. | No | sync |
 | `bcf_exchange_import_bcf` | Read a BCF. | No | sync |
+| `bcf_exchange_list_server_topics` | List Topics on a BCF 3. | No | sync |
+| `bcf_exchange_update_server_topic` | Update a Topic on a BCF 3. | Yes | sync |
 | `clash_triage_import_clash_report` | Read a Navisworks XML clash report or a BCF. | No | sync |
 | `clash_triage_list_clash_issues` | List the clash issues recorded by clash triage, optionally filtered by status and match confidence. | No | sync |
 | `clash_triage_match_clashes` | Match each clash from a Navisworks clash test to the Revit elements it involves, by UniqueId or IFC GUID, and say how sure each match is (exact, ambiguous or unmatched). | No | sync |
@@ -85,6 +88,7 @@ This catalog lists all tools exposed by the AEC Model Bridge providers.
 | `hello_world_say_hello` | Example module command that returns a greeting; use it to confirm the module system works. | No | sync |
 | `ids_validator_validate_ifc` | Check an IFC file in the workspace against a buildingSMART IDS file and return pass or fail per specification with the GlobalIds of failing entities (capped, with full counts). | No | sync |
 | `ifc_diff_compare` | Compare two IFC files in the workspace by GlobalId: elements added, removed and changed (class, name, property sets and quantities, with a property hash), with complete counts and capped lists. | No | sync |
+| `ifc_diff_compare_snapshot` | Compare a delivered IFC file against a saved snapshot by GlobalId: snapshot elements missing from the IFC, IFC elements missing from the snapshot, and matched elements, with counts by category. | No | sync |
 | `links_worksets_audit_audit` | Check linked models and worksets for problems (unloaded or missing links, links not pinned or placed Origin to Origin, empty or default-named worksets, worksets owned by someone else, elements on the wrong workset) and give plain next steps. | No | sync |
 | `mark_renumber_plan_analyze` | Find duplicate marks, empty marks, gaps and out-of-order sequences for doors, rooms and windows in a saved snapshot, and propose a new numbering from a small rule file (doors: To room number plus a letter; rooms and windows: level prefix plus sequence). | No | sync |
 | `mark_renumber_plan_draft_plan` | Draft one plan_actions-ready list of parameter writes for the proposed mark numbering. | No | sync |
@@ -127,6 +131,7 @@ This catalog lists all tools exposed by the AEC Model Bridge providers.
 | `qaqc_checker_save_naming_rule` | Save a tested naming rule to the workspace naming_rules folder so it can be replayed without a model. | Yes | sync |
 | `qaqc_checker_test_naming_rule` | Test a proposed naming rule (category, regex, message, severity) against a saved snapshot and return how many names match and miss, with a capped sample of each. | No | sync |
 | `qaqc_checker_validate_rule_pack` | Schema-check a YAML rule pack and return actionable errors per rule (id, severity, required fields, unknown operators). | No | sync |
+| `qto_export_run` | Build a quantity take-off from a saved snapshot: element count and summed length, area and volume (m, m2, m3) per category and type, with no prices. | No | sync |
 | `recipe_runner_get_run_status` | Return the status and results of one recipe run. | No | sync |
 | `recipe_runner_list_recipes` | List the available automation recipes. | No | sync |
 | `recipe_runner_list_runs` | List past recipe runs, optionally for one recipe. | No | sync |
@@ -417,5 +422,6 @@ This catalog lists all tools exposed by the AEC Model Bridge providers.
 | Tool Name | Description | Mutating? | Execution Type |
 | --- | --- | --- | --- |
 | `context_report` | Report what this server's tool list costs in context: active profile, listed tool count, approximate characters and tokens (chars/4), the 10 largest tool definitions, the most used tools from local usage counts and tips to use less. | No | sync |
+| `revit_set_tool_profile` | Switch the MCP tool profile for this session and send notifications/tools/list_changed. | No | sync |
 | `search_tools` | Search every tool this server has, including tools the current profile hides, and return the best matches with their schemas. | No | sync |
 

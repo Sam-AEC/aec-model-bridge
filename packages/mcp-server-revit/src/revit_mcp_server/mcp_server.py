@@ -12,13 +12,15 @@ from typing import Any
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
 from mcp.server.lowlevel.helper_types import ReadResourceContents
+from mcp.server.lowlevel.server import NotificationOptions
 from mcp.types import (
     CallToolResult, Completion, CompletionArgument, CompletionContext, CreateTaskResult, GetPromptResult, Prompt,
     PromptReference, Resource, ResourceLink, ResourceTemplate, ResourceTemplateReference, Tool, TextContent,
 )
 
 from . import (
-    call_limits, client_roots, mcp_apps, mcp_completions, mcp_logging, mcp_prompts, mcp_resources, mcp_tasks,
+    call_limits, client_roots, image_content, mcp_apps, mcp_completions, mcp_logging, mcp_prompts, mcp_resources,
+    mcp_tasks,
 )
 
 from .elicitation import (
@@ -63,8 +65,8 @@ SERVER_INSTRUCTIONS = (
     "Tool families: revit_* Revit reads, checks, parameters and views; qaqc_checker_*, naming_checker_*, *_audit QA; "
     "snapshot_* and model_* snapshots, diffs and inspection.\n"
     "More families: selection_tools_*, recipe_*, report_*, rhino_*, speckle_*, navisworks_*, ifc_*.\n"
-    "A tool missing from your list is hidden by the startup profile (MCP_REVIT_TOOL_PROFILE: core, daily or full) "
-    "and calls to it are refused; ask the person to switch profile and restart."
+    "A tool missing from your list is hidden by the active profile (MCP_REVIT_TOOL_PROFILE: core, daily or full) "
+    "and calls to it are refused; call revit_set_tool_profile to switch for this session, or ask the person to switch and restart."
 )
 
 
@@ -157,8 +159,8 @@ async def list_tools() -> list[Tool]:
     # name the read-only plan review view and every tool that is not read-only is marked callable
     # by the model only, never by an app (mcp_apps.py). Worked out per request, never cached.
     # Tools of a tier that policy turns off are hidden (policy.off_tiers_for_listing). Dev mode lifts
-    # that at list time. This server sends no tools/list_changed, so a client re-lists after Dev mode
-    # or a policy file changes.
+    # that at list time. Profile switches send tools/list_changed; Dev mode and policy file changes
+    # do not, so a client re-lists after those.
     gate = getattr(approval_provider, "gate", None)
     off = off_tiers_for_listing(getattr(gate, "workspace_dir", None), bool(getattr(gate, "dev_mode", False)))
     return [
@@ -308,6 +310,17 @@ def _client_session() -> Any:
         return app.request_context.session
     except LookupError:
         return None
+
+
+async def notify_tools_list_changed() -> None:
+    """Tell the current MCP client the tool list changed. No-op outside a request."""
+    session = _client_session()
+    if session is None:
+        return
+    try:
+        await session.send_tool_list_changed()
+    except Exception as exc:
+        logger.info("tools/list_changed skipped: %s", type(exc).__name__)
 
 
 def _request_id() -> Any:
@@ -588,6 +601,9 @@ async def _execute_and_present(name, provider, arguments, claim, gate, response_
                 type="resource_link", uri=cursor_ctx.resource_uri, name=f"{name} full result",
                 mimeType=mcp_resources.MIME,
             ))
+        if image_content.wants_image(name, arguments):
+            image, note = image_content.image_block(result, workspace_monitor)
+            content.append(image if image is not None else TextContent(type="text", text=note))
         # Plan tools: the approval mode goes in _meta for the MCP Apps view; the plan JSON is unchanged.
         view_meta = mcp_apps.result_meta(name, gate)
         if output_schema_for(name) is not None:
@@ -812,7 +828,9 @@ async def main():
             await app.run(
                 read_stream,
                 write_stream,
-                app.create_initialization_options()
+                app.create_initialization_options(
+                    notification_options=NotificationOptions(tools_changed=True),
+                ),
             )
     finally:
         counter.flush()
