@@ -2,12 +2,17 @@
 
 ## Unreleased
 
-## 1.7.0 - 2026-11-27
+## 1.7.0 - 2026-12-02
 
-- Added BCF 3.0 REST topics to `bcf_exchange`: `bcf_exchange_list_server_topics` (read-only), `bcf_exchange_create_server_topic` and `bcf_exchange_update_server_topic` (both need an approved plan). The server address and bearer token come only from `MCP_REVIT_BCF_URL` and `MCP_REVIT_BCF_TOKEN`; the token is never logged or returned, and remote servers must use https. Tested against a local mock only; UNVERIFIED against real BIMcollab or Revizto servers. Fixes #199. Tool count is now 330.
+- `revit_set_tool_profile` switches the MCP tool profile for this server process (one session under stdio) and sends `notifications/tools/list_changed`. A narrower profile is always allowed; a wider profile needs `MCP_REVIT_TOOL_PROFILE_SWITCH=1`. Approval and plan tools stay listed. Hidden tools remain refused until listed, and writes still go through `plan_actions`, approval and `execute_plan`. Tool count is now 331. Fixes #178
+- Add an opt-in Streamable HTTP transport (`MCP_REVIT_HTTP=1`): loopback only, bearer token required (`MCP_REVIT_HTTP_TOKEN`), Host and Origin checks, same tools and approval gate as stdio, no port opened by default. Fixes #204. UNVERIFIED with real HTTP-only clients.
+- `revit_set_tool_profile` is refused over the HTTP transport: one tool profile is shared by every HTTP session of the server.
+- Added BCF 3.0 REST topics to `bcf_exchange`: `bcf_exchange_list_server_topics` (read-only), `bcf_exchange_create_server_topic` and `bcf_exchange_update_server_topic` (both need an approved plan and explicit handler parameters for `ModuleProvider` dispatch). The server address and bearer token come only from `MCP_REVIT_BCF_URL` and `MCP_REVIT_BCF_TOKEN`; the token is never logged or returned, and remote servers must use https. Tested against a local mock only; UNVERIFIED against real BIMcollab or Revizto servers. Fixes #199.
 - `revit_export_image` takes an opt-in `return_image` argument that returns the exported PNG as an MCP image block next to the JSON result. Images over 2 MB are refused with a plain message naming the cap, and a missing or non-PNG file gives a plain note. Default and tool count unchanged. Fixes #211. Live Revit export UNVERIFIED.
 - The `release-freeze` workflow now also freezes `dev` while a release PR from a `release/*` branch of this repository is open, not only one from `dev`. Fork branches still do not count.
 - CI tags releases: when a release PR from `dev` or `release/*` is merged into `main`, `tag-release.yml` creates the annotated tag `v<VERSION>` on the merge commit with the `RELEASE_TAG_TOKEN` secret (a fine-grained admin token), and that tag push starts `release.yml`. Without the secret it skips with a notice and the tag is pushed by hand. The tag ruleset stays admin-only. No tool count change.
+- VS Code extension: `minimatch` in the development lockfile goes from 11.0.5 to 11.0.9 (GHSA-cf2h-pxjq-68xw, slow compile of long wildcard patterns). Development dependency only; the packaged extension is unchanged.
+- Test suite setup cost: the wheel tests and the panel browser tests each stay on one xdist worker (`--dist loadgroup` in CI), so the wheel is built and the browser started once instead of once per worker, and the wheel build installs its backend with `uv` when present. Tests only; no product change. Fixes #239.
 
 ## 1.6.3 - 2026-11-27
 

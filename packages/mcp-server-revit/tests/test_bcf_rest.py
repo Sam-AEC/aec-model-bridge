@@ -268,3 +268,61 @@ def test_env_proxy_is_ignored(server, mod, monkeypatch):
     monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
     monkeypatch.setenv("NO_PROXY", "")
     assert mod.list_server_topics()["topics"] == []
+
+
+# --- ModuleProvider dispatch ------------------------------------------------
+
+def test_module_provider_forwards_topic_fields(server, registry):
+    import asyncio
+
+    provider = registry.lookup_tool_provider("bcf_exchange_create_server_topic")
+    created = asyncio.run(
+        provider.execute_tool(
+            "bcf_exchange_create_server_topic",
+            {
+                "title": "Beam clash",
+                "description": "Level 2 grid B",
+                "topic_type": "Clash",
+                "topic_status": "Open",
+                "priority": "High",
+                "assigned_to": "alice",
+                "due_date": "2026-12-31",
+                "stage": "Design",
+                "labels": ["structural", "qa"],
+            },
+        )
+    )
+    assert created["status"] == "created"
+    assert created["project_id"] == PID
+    assert _State.seen[-1][3] == {
+        "title": "Beam clash",
+        "description": "Level 2 grid B",
+        "topic_type": "Clash",
+        "topic_status": "Open",
+        "priority": "High",
+        "assigned_to": "alice",
+        "due_date": "2026-12-31",
+        "stage": "Design",
+        "labels": ["structural", "qa"],
+    }
+
+    updated = asyncio.run(
+        provider.execute_tool(
+            "bcf_exchange_update_server_topic",
+            {"topic_guid": GUID, "topic_status": "Closed", "labels": ["done"]},
+        )
+    )
+    assert updated["status"] == "updated"
+    assert updated["topic"]["topic_status"] == "Closed"
+    assert _State.seen[-1][3] == {"topic_status": "Closed", "labels": ["done"]}
+
+
+def test_module_provider_missing_or_blank_title_does_not_hit_positional_fallback(server, registry):
+    import asyncio
+
+    provider = registry.lookup_tool_provider("bcf_exchange_create_server_topic")
+    with pytest.raises(BridgeError, match="title"):
+        asyncio.run(provider.execute_tool("bcf_exchange_create_server_topic", {"title": "   "}))
+    with pytest.raises(BridgeError, match="at least one field"):
+        asyncio.run(provider.execute_tool("bcf_exchange_update_server_topic", {"topic_guid": GUID}))
+    assert _State.seen == []
