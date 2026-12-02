@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Repo workflow: Dependabot version updates target `dev`; a `fixed-in-dev` workflow labels open issues that a merge into `dev` fixes; AGENTS.md and the release checklist state the merge methods, the `claimed` label and the `dev` freeze during a release PR.
+
 - Power BI: Power Query M scripts in `docs/examples/powerbi/` load the sheet set QA, parameter completeness and model health CSV exports, with DAX measures and visuals in `docs/powerbi-qa-dashboard.md`. A test checks the script columns against the exporter headers. Text scripts, not a `.pbit`; UNVERIFIED in Power BI Desktop. Fixes #189
 - Workspace sandbox follows the folders the MCP client has open: when a client declares roots, path tools are limited to the intersection of those roots and the allowed directories (never wider, re-read on `roots/list_changed`, refused when nothing overlaps); clients without roots are unchanged; real-client behaviour UNVERIFIED. Fixes #202.
 - After `plan_actions` drafts a plan, a client that declared URL mode elicitation gets a loopback link (`/panel?plan=<id>`, no token) to the review panel; the link cannot approve, other clients see no change. Behaviour in real clients is UNVERIFIED. Fixes #193.
