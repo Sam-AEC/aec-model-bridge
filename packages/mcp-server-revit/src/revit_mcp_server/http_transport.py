@@ -79,7 +79,14 @@ def _host_ok(value: str | None) -> bool:
         parts.port  # noqa: B018 - raises ValueError on a malformed port
     except ValueError:
         return False
-    return (parts.hostname or "") in ALLOWED_HOSTS and not parts.path and not parts.username
+    return (
+        (parts.hostname or "") in ALLOWED_HOSTS
+        and parts.username is None
+        and parts.password is None
+        and not parts.path
+        and not parts.query
+        and not parts.fragment
+    )
 
 
 def _origin_ok(value: str) -> bool:
@@ -88,7 +95,15 @@ def _origin_ok(value: str) -> bool:
         parts.port  # noqa: B018 - raises ValueError on a malformed port
     except ValueError:
         return False
-    return parts.scheme in ("http", "https") and (parts.hostname or "") in ORIGIN_HOSTS and not parts.path.strip("/")
+    return (
+        parts.scheme in ("http", "https")
+        and (parts.hostname or "") in ORIGIN_HOSTS
+        and parts.username is None
+        and parts.password is None
+        and not parts.path
+        and not parts.query
+        and not parts.fragment
+    )
 
 
 def _token_ok(header: str | None, token: str) -> bool:
@@ -112,12 +127,17 @@ class _GuardMiddleware:
             if scope["type"] == "lifespan":
                 await self.app(scope, receive, send)
             return
-        headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}
-        if not _host_ok(headers.get("host")):
+        headers: dict[str, list[str]] = {}
+        for raw_k, raw_v in scope["headers"]:
+            headers.setdefault(raw_k.decode("latin-1").lower(), []).append(raw_v.decode("latin-1"))
+        hosts = headers.get("host", [])
+        origins = headers.get("origin", [])
+        auths = headers.get("authorization", [])
+        if len(hosts) != 1 or not _host_ok(hosts[0]):
             await _reply(send, 403, {"error": "Forbidden: unexpected Host header"})
-        elif "origin" in headers and not _origin_ok(headers["origin"]):
+        elif origins and (len(origins) != 1 or not _origin_ok(origins[0])):
             await _reply(send, 403, {"error": "Forbidden: unexpected Origin header"})
-        elif not _token_ok(headers.get("authorization"), self._token):
+        elif len(auths) != 1 or not _token_ok(auths[0], self._token):
             await _reply(send, 401, {"error": "Unauthorized"}, {"www-authenticate": "Bearer"})
         else:
             await self.app(scope, receive, send)
@@ -139,6 +159,7 @@ def build_asgi_app(server, settings: HttpSettings):
     from starlette.middleware import Middleware
     from starlette.routing import Route
 
+    sdk_origin_hosts = ("127.0.0.1", "localhost", "[::1]")
     manager = StreamableHTTPSessionManager(
         app=server,
         session_idle_timeout=SESSION_IDLE_SECONDS,
@@ -148,8 +169,12 @@ def build_asgi_app(server, settings: HttpSettings):
         security_settings=TransportSecuritySettings(
             enable_dns_rebinding_protection=True,
             allowed_hosts=[f"{h}:*" for h in ALLOWED_HOSTS] + list(ALLOWED_HOSTS),
-            allowed_origins=[f"{scheme}://{h}:*" for scheme in ("http", "https")
-                             for h in ("127.0.0.1", "localhost", "[::1]")],
+            allowed_origins=[
+                f"{scheme}://{h}{suffix}"
+                for scheme in ("http", "https")
+                for h in sdk_origin_hosts
+                for suffix in (":*", "")
+            ],
         ),
     )
 

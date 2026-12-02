@@ -832,9 +832,12 @@ async def main():
         if http_settings is not None:
             global http_mode
             http_mode = True  # one registry serves every HTTP session: revit_set_tool_profile refuses
-            logger.info("Serving MCP over Streamable HTTP on %s:%d%s", http_settings.host, http_settings.port,
-                        http_transport.MCP_PATH)
-            await http_transport.serve(app, http_settings)
+            try:
+                logger.info("Serving MCP over Streamable HTTP on %s:%d%s", http_settings.host, http_settings.port,
+                            http_transport.MCP_PATH)
+                await http_transport.serve(app, http_settings)
+            finally:
+                http_mode = False
         else:
             async with stdio_server() as (read_stream, write_stream):
                 await app.run(

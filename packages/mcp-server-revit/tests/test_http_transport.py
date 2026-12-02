@@ -144,12 +144,29 @@ def test_enabled_serves_http_instead_of_stdio(monkeypatch):
     served = []
 
     async def fake_serve(server, settings):
+        assert mcp_server.http_mode is True
         served.append((server, settings))
 
     monkeypatch.setattr(http_transport, "serve", fake_serve)
     asyncio.run(mcp_server.main())
     assert served == [(mcp_server.app, HttpSettings(host="127.0.0.1", port=PORT, token=TOKEN))]
     assert ran == []
+    assert mcp_server.http_mode is False
+
+
+def test_http_mode_resets_when_serve_raises(monkeypatch):
+    for name, value in _env().items():
+        monkeypatch.setenv(name, value)
+    _fake_stdio(monkeypatch)
+
+    async def failing_serve(_server, _settings):
+        assert mcp_server.http_mode is True
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(http_transport, "serve", failing_serve)
+    with pytest.raises(RuntimeError, match="boom"):
+        asyncio.run(mcp_server.main())
+    assert mcp_server.http_mode is False
 
 
 def test_uvicorn_is_bound_to_loopback_only(monkeypatch):
@@ -336,8 +353,22 @@ def test_http_and_direct_calls_share_the_gate(live_registry, monkeypatch):
     assert seen, "gate_before was not consulted for a tool call over HTTP"
 
 
-@pytest.mark.parametrize("origin", ["https://evil.example", "http://evil.example:8765", "null",
-                                    "http://127.0.0.1.evil.example", "ftp://127.0.0.1", "http://localhost.evil.test"])
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "https://evil.example",
+        "http://evil.example:8765",
+        "null",
+        "http://127.0.0.1.evil.example",
+        "ftp://127.0.0.1",
+        "http://localhost.evil.test",
+        "http://user@localhost:8765",
+        "http://:pass@localhost",
+        "http://localhost?x",
+        "http://localhost#x",
+        "http://localhost/path",
+    ],
+)
 def test_foreign_origin_is_rejected_even_with_the_token(origin):
     async def go(client):
         return await client.post("/mcp", json=INIT, headers=_auth(Origin=origin))
@@ -345,7 +376,20 @@ def test_foreign_origin_is_rejected_even_with_the_token(origin):
     assert _run(go).status_code == 403
 
 
-@pytest.mark.parametrize("origin", ["http://127.0.0.1:8765", "http://localhost:6274", "http://[::1]:3000"])
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://127.0.0.1:8765",
+        "http://localhost:6274",
+        "http://[::1]:3000",
+        "http://127.0.0.1",
+        "https://127.0.0.1",
+        "http://localhost",
+        "https://localhost",
+        "http://[::1]",
+        "https://[::1]",
+    ],
+)
 def test_loopback_origin_is_accepted(origin):
     async def go(client):
         return await client.post("/mcp", json=INIT, headers=_auth(Origin=origin))
@@ -353,13 +397,55 @@ def test_loopback_origin_is_accepted(origin):
     assert _run(go).status_code == 200
 
 
-@pytest.mark.parametrize("host", ["evil.example", "evil.example:8765", "127.0.0.1.evil.example",
-                                  "192.168.1.5:8765", "localhost.evil.test"])
+@pytest.mark.parametrize(
+    "host",
+    [
+        "evil.example",
+        "evil.example:8765",
+        "127.0.0.1.evil.example",
+        "192.168.1.5:8765",
+        "localhost.evil.test",
+        ":pass@127.0.0.1",
+        "user@127.0.0.1",
+        "127.0.0.1?x",
+        "127.0.0.1#x",
+    ],
+)
 def test_foreign_host_header_is_rejected(host):
     async def go(client):
         return await client.post("/mcp", json=INIT, headers=_auth(Host=host))
 
     assert _run(go).status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("raw_headers", "expected_status"),
+    [
+        ([(b"host", b"127.0.0.1:8765"), (b"host", b"evil.example"), (b"authorization", f"Bearer {TOKEN}".encode())], 403),
+        ([(b"host", b"127.0.0.1:8765"), (b"origin", b"http://localhost"), (b"origin", b"https://evil.example"),
+          (b"authorization", f"Bearer {TOKEN}".encode())], 403),
+        ([(b"host", b"127.0.0.1:8765"), (b"authorization", f"Bearer {TOKEN}".encode()),
+          (b"authorization", b"Bearer wrong")], 401),
+    ],
+)
+def test_duplicate_security_headers_are_rejected(raw_headers, expected_status):
+    called = []
+    sent = []
+
+    async def inner_app(scope, receive, send):
+        called.append(scope)
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(msg):
+        sent.append(msg)
+
+    guard = http_transport._GuardMiddleware(inner_app, TOKEN)
+    asyncio.run(guard({"type": "http", "headers": raw_headers}, receive, send))
+    assert not called
+    assert sent[0]["type"] == "http.response.start"
+    assert sent[0]["status"] == expected_status
 
 
 def test_origin_and_host_checks_run_before_the_token_check():
