@@ -564,9 +564,36 @@ class BcfExchangeModule:
             "warning": "UNVERIFIED against real BIMcollab or Revizto servers.",
         }
 
-    def create_server_topic(self, project_id: str = "", **fields) -> Dict[str, Any]:
+    def create_server_topic(
+        self,
+        *,
+        project_id: str = "",
+        title: Optional[str] = None,
+        description: Optional[str] = None,
+        topic_type: Optional[str] = None,
+        topic_status: Optional[str] = None,
+        priority: Optional[str] = None,
+        assigned_to: Optional[str] = None,
+        due_date: Optional[str] = None,
+        stage: Optional[str] = None,
+        labels: Optional[List[str]] = None,
+        **_,
+    ) -> Dict[str, Any]:
         pid = _project_id(project_id)
-        body = _topic_payload(fields, require_title=True)
+        body = _topic_payload(
+            {
+                "title": title,
+                "description": description,
+                "topic_type": topic_type,
+                "topic_status": topic_status,
+                "priority": priority,
+                "assigned_to": assigned_to,
+                "due_date": due_date,
+                "stage": stage,
+                "labels": labels,
+            },
+            require_title=True,
+        )
         token = _server_token()
         data = _bcf_request("POST", f"/bcf/3.0/projects/{pid}/topics", token, body=body)
         return {
@@ -574,11 +601,39 @@ class BcfExchangeModule:
             "warning": "UNVERIFIED against real BIMcollab or Revizto servers.",
         }
 
-    def update_server_topic(self, topic_guid: str = "", project_id: str = "", **fields) -> Dict[str, Any]:
+    def update_server_topic(
+        self,
+        *,
+        topic_guid: str = "",
+        project_id: str = "",
+        title: Optional[str] = None,
+        description: Optional[str] = None,
+        topic_type: Optional[str] = None,
+        topic_status: Optional[str] = None,
+        priority: Optional[str] = None,
+        assigned_to: Optional[str] = None,
+        due_date: Optional[str] = None,
+        stage: Optional[str] = None,
+        labels: Optional[List[str]] = None,
+        **_,
+    ) -> Dict[str, Any]:
         pid = _project_id(project_id)
         if not isinstance(topic_guid, str) or not _GUID_RE.fullmatch(topic_guid):
             raise BcfError("topic_guid must be the topic's GUID, for example 3f2b8c1e-0a4d-4c55-9d0e-2b7f5a6c1d10.")
-        body = _topic_payload(fields, require_title=False)
+        body = _topic_payload(
+            {
+                "title": title,
+                "description": description,
+                "topic_type": topic_type,
+                "topic_status": topic_status,
+                "priority": priority,
+                "assigned_to": assigned_to,
+                "due_date": due_date,
+                "stage": stage,
+                "labels": labels,
+            },
+            require_title=False,
+        )
         token = _server_token()
         data = _bcf_request("PUT", f"/bcf/3.0/projects/{pid}/topics/{topic_guid}", token, body=body)
         return {
