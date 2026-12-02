@@ -1,1 +1,0 @@
-- VS Code extension: `minimatch` in the development lockfile goes from 11.0.5 to 11.0.9 (GHSA-cf2h-pxjq-68xw, slow compile of long wildcard patterns). Development dependency only; the packaged extension is unchanged.
