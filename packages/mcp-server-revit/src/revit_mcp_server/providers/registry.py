@@ -15,13 +15,26 @@ class ProviderRegistry:
         self.usage_counter = None
 
     def freeze_tool_profile(self, profile: ToolProfile) -> None:
-        """Snapshot discovery/lookup once for this MCP process, without altering providers.
+        """Snapshot discovery/lookup for this MCP process, without altering providers.
 
         Panel registries never call this method and retain their complete tool set.
         ModuleProvider declares manifest ownership explicitly, even for aliased tools.
+        A later session switch uses ``switch_tool_profile``; freeze stays one-shot.
         """
         if self._tool_snapshot is not None:
             raise RuntimeError("MCP tool profile is static; restart the server to change it")
+        self._apply_snapshot(profile)
+
+    def switch_tool_profile(self, profile: ToolProfile) -> None:
+        """Replace the frozen snapshot for this process. Does not persist across restarts.
+
+        Stdio has one client. An HTTP transport would need to key this snapshot per session.
+        """
+        if self._tool_snapshot is None:
+            raise RuntimeError("MCP tool profile has not been frozen")
+        self._apply_snapshot(profile)
+
+    def _apply_snapshot(self, profile: ToolProfile) -> None:
         visible = []
         hidden = set()
         for provider in self._providers.values():

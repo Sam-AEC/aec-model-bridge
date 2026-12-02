@@ -669,6 +669,7 @@ NOT_READ_ONLY: dict[str, tuple[bool, bool]] = {
     "revit_export_image": (True, True),
     "revit_render_3d": (True, True),
     "revit_set_selection": (False, True),
+    "revit_set_tool_profile": (False, True),  # session MCP catalogue only; does not write a model
     "revit_select_by_unique_ids": (False, True),
     "revit_preview_elements": (False, True),
     "revit_clear_preview": (False, True),

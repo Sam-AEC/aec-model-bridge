@@ -36,9 +36,11 @@ SCRIPT_TOOLS = frozenset({
 
 WRITE_TOOLS = frozenset({"plan_actions", "execute_plan", "plan_revert"})
 
-# Not read-only by annotation, but they only change selection, preview or in-memory UI state.
+# Not read-only by annotation, but they only change selection, preview, in-memory UI state,
+# or this process's MCP catalogue.
 READ_OVERRIDES = frozenset({"revit_select_by_unique_ids", "revit_preview_elements", "revit_clear_preview",
-                            "navisworks_activate_viewpoint", "navisworks_refresh"})
+                            "navisworks_activate_viewpoint", "navisworks_refresh",
+                            "revit_set_tool_profile"})
 
 _registry: Any = None
 

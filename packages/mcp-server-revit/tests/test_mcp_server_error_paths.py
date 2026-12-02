@@ -606,10 +606,28 @@ def _start(monkeypatch, app_run, detail="profile detail"):
                         lambda: (registry, "approval", jobs, "modules", "workspace"))
     monkeypatch.setattr(mcp_server, "stdio_server", stdio)
     monkeypatch.setattr(mcp_server.app, "run", app_run)
-    monkeypatch.setattr(mcp_server.app, "create_initialization_options", lambda: "init-options")
+    monkeypatch.setattr(mcp_server.app, "create_initialization_options", lambda **kw: "init-options")
     for name in ("registry", "approval_provider", "job_manager", "workspace_monitor"):
         monkeypatch.setattr(mcp_server, name, None)
     return profile, counter, jobs, registry, streams
+
+
+def test_main_advertises_tools_list_changed(monkeypatch):
+    captured = {}
+
+    async def app_run(read, write, options):
+        return None
+
+    _start(monkeypatch, app_run)
+    monkeypatch.setattr(
+        mcp_server.app, "create_initialization_options",
+        lambda **kw: captured.update(kw) or "init-options",
+    )
+    run(mcp_server.main())
+    opts = captured["notification_options"]
+    assert opts.tools_changed is True
+    caps = mcp_server.app.get_capabilities(opts, {})
+    assert caps.tools.listChanged is True
 
 
 def test_main_wires_the_registry_runs_over_stdio_and_shuts_down(monkeypatch, caplog):

@@ -299,7 +299,7 @@ def test_learned_profile_lists_core_always_loaded_and_top_tools():
     assert "revit_create_wall" not in profile.tools  # outside the top 2
     assert profile.exclude == ()  # learned does not apply daily's exclusions to used tools
     assert "70 calls" in profile.detail
-    for name in APPROVAL_TOOLS + ("search_tools", "context_report"):
+    for name in APPROVAL_TOOLS + ("search_tools", "context_report", "revit_set_tool_profile"):
         provider = "approval" if name in APPROVAL_TOOLS else "tool_search"
         assert profile.allows(provider, None, name)
 

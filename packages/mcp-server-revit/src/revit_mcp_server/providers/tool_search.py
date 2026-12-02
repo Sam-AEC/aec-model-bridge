@@ -1,10 +1,14 @@
-"""search_tools and context_report: read-only tools over the tool registry, in every profile.
+"""search_tools, context_report and revit_set_tool_profile over the registry.
 
-The startup profile (core, daily, full) hides tools from tools/list. search_tools
+search_tools and context_report are read-only. revit_set_tool_profile changes
+the session tool list only; it does not write a model.
+
+The active profile (core, daily, full) hides tools from tools/list. search_tools
 still searches all of them and says which profile shows each hidden one, so a
-client can ask the person to switch instead of guessing. Ranking is plain
-token matching; equal scores are ordered by local usage counts (last 30 days,
-when counting is on) and then by tool name, so results are repeatable.
+client can call revit_set_tool_profile (or ask the person to switch) instead of
+guessing. Ranking is plain token matching; equal scores are ordered by local
+usage counts (last 30 days, when counting is on) and then by tool name, so
+results are repeatable.
 
 context_report measures what the listed tools cost: the same serialization and
 chars/4 estimate as scripts/measure_mcp_tokens.py, over the same list that
@@ -18,7 +22,11 @@ import re
 from typing import Any, Dict, List
 
 from .base import AECProvider, ProviderTool
-from ..tool_profiles import CORE_TOOLS, DAILY_EXCLUDE, TOOL_SEARCH_PROVIDER_ID, ToolProfile
+from ..tool_profiles import (
+    CORE_TOOLS, DAILY_EXCLUDE, PROFILE_NAMES, PROFILE_SWITCH_ENV, SET_TOOL_PROFILE_TOOL,
+    TOOL_SEARCH_PROVIDER_ID, ToolProfile, ToolProfileBlocked, profile_exposes_more,
+    profile_for_session, wider_switch_allowed,
+)
 
 DEFAULT_LIMIT = 5
 MAX_LIMIT = 25
@@ -81,6 +89,28 @@ class ToolSearchProvider(AECProvider):
                 ),
                 inputSchema={"type": "object", "properties": {}, "additionalProperties": False},
             ),
+            ProviderTool(
+                name=SET_TOOL_PROFILE_TOOL,
+                description=(
+                    "Switch the MCP tool profile for this session and send notifications/tools/list_changed. "
+                    "A narrower profile is always allowed. A wider profile is allowed only when "
+                    f"{PROFILE_SWITCH_ENV}=1; otherwise the call is refused. The switch is not persisted: "
+                    "the next start uses MCP_REVIT_TOOL_PROFILE again. Approval and plan tools stay listed. "
+                    "Writes still need plan_actions, human approval and execute_plan."
+                ),
+                inputSchema={
+                    "type": "object",
+                    "properties": {
+                        "profile": {
+                            "type": "string",
+                            "enum": list(PROFILE_NAMES),
+                            "description": "Profile to use for the rest of this session: full, daily, core, learned or custom.",
+                        },
+                    },
+                    "required": ["profile"],
+                    "additionalProperties": False,
+                },
+            ),
         ]
 
     def get_identity(self) -> str:
@@ -101,6 +131,8 @@ class ToolSearchProvider(AECProvider):
             if arguments:
                 raise ValueError("context_report takes no arguments.")
             return self.context_report()
+        if name == SET_TOOL_PROFILE_TOOL:
+            return await self.set_tool_profile(arguments)
         if name != "search_tools":
             raise ValueError(f"Unknown tool: {name}")
         query = arguments.get("query")
@@ -113,6 +145,53 @@ class ToolSearchProvider(AECProvider):
         if not isinstance(include_schema, bool):
             raise ValueError("include_schema must be true or false.")
         return self.search(query, limit, include_schema)
+
+    async def set_tool_profile(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
+        from ..security.approval import HUMAN_ONLY_TOOLS
+
+        extra = set(arguments) - {"profile"}
+        if extra:
+            raise ValueError(f"{SET_TOOL_PROFILE_TOOL} takes only 'profile'.")
+        name = arguments.get("profile")
+        if not isinstance(name, str) or name not in PROFILE_NAMES:
+            raise ValueError(f"profile must be one of: {', '.join(PROFILE_NAMES)}")
+        current = getattr(self.registry, "_tool_profile", None)
+        if current is None or getattr(self.registry, "_tool_snapshot", None) is None:
+            raise ToolProfileBlocked(
+                f"{SET_TOOL_PROFILE_TOOL} applies only to a frozen MCP session profile."
+            )
+        try:
+            target = profile_for_session(name)
+        except ValueError as exc:
+            raise ToolProfileBlocked(str(exc)) from exc
+        if target.name == current.name:
+            listed = sum(1 for tool in self.registry.get_all_tools() if tool.name not in HUMAN_ONLY_TOOLS)
+            return {
+                "ok": True,
+                "profile": current.name,
+                "previous_profile": current.name,
+                "listed_tools": listed,
+                "session_only": True,
+                "changed": False,
+            }
+        if profile_exposes_more(target, current, self.registry.get_all_providers()) and not wider_switch_allowed():
+            raise ToolProfileBlocked(
+                f"Switching from '{current.name}' to '{target.name}' would list more tools. "
+                f"Set {PROFILE_SWITCH_ENV}=1 to allow a wider profile for this session."
+            )
+        previous = current.name
+        self.registry.switch_tool_profile(target)
+        from .. import mcp_server
+        await mcp_server.notify_tools_list_changed()
+        listed = sum(1 for tool in self.registry.get_all_tools() if tool.name not in HUMAN_ONLY_TOOLS)
+        return {
+            "ok": True,
+            "profile": target.name,
+            "previous_profile": previous,
+            "listed_tools": listed,
+            "session_only": True,
+            "changed": True,
+        }
 
     def search(self, query: str, limit: int = DEFAULT_LIMIT, include_schema: bool = True) -> Dict[str, Any]:
         from ..security.approval import HUMAN_ONLY_TOOLS
@@ -188,8 +267,9 @@ class ToolSearchProvider(AECProvider):
                 usage["learned_listed_tools"] <= listed * LEARNED_SUGGEST_RATIO):
             tips.insert(0, (
                 f"From local usage counts, MCP_REVIT_TOOL_PROFILE=learned would list "
-                f"{usage['learned_listed_tools']} tools instead of {listed}. Ask the person to set it and "
-                "restart; search_tools still finds hidden tools."
+                f"{usage['learned_listed_tools']} tools instead of {listed}. Call {SET_TOOL_PROFILE_TOOL} "
+                f"with profile 'learned' for this session (a wider profile needs {PROFILE_SWITCH_ENV}=1), "
+                "or set it and restart; search_tools still finds hidden tools."
             ))
         return {
             "profile": profile,
@@ -264,8 +344,8 @@ def _tips(profile: str, listed: int) -> list[str]:
     tips = []
     if profile != "core":
         tips.append(
-            f"Profile '{profile}' lists {listed} tools. Ask the person to set MCP_REVIT_TOOL_PROFILE=core "
-            "and restart for a smaller list; search_tools still finds hidden tools."
+            f"Profile '{profile}' lists {listed} tools. Call {SET_TOOL_PROFILE_TOOL} with profile 'core' "
+            "for this session, or set MCP_REVIT_TOOL_PROFILE=core and restart; search_tools still finds hidden tools."
         )
     tips += [
         "Clients with tool search can defer this server and keep the always_loaded set "
@@ -279,8 +359,10 @@ def _tips(profile: str, listed: int) -> list[str]:
 def _hidden_note(name: str, current: str, profiles: list[str]) -> str:
     if profiles:
         return (
-            f"'{name}' is hidden by profile '{current}' and refused if called. Ask the person to set "
-            f"MCP_REVIT_TOOL_PROFILE={profiles[0]} and restart the server. Profiles that show it: {', '.join(profiles)}."
+            f"'{name}' is hidden by profile '{current}' and refused if called. Call {SET_TOOL_PROFILE_TOOL} "
+            f"with profile '{profiles[0]}' for this session (a wider profile needs {PROFILE_SWITCH_ENV}=1), "
+            f"or set MCP_REVIT_TOOL_PROFILE={profiles[0]} and restart the server. "
+            f"Profiles that show it: {', '.join(profiles)}."
         )
     return (
         f"'{name}' is hidden by profile '{current}' and refused if called. No built-in profile shows it; "
