@@ -193,6 +193,7 @@ _MUTATION_GATE_EXEMPT = {
     "job_cancel",                                # stops work, doesn't mutate a model
     "revit_set_selection",                       # changes only the UI selection, like revit_select_by_unique_ids
     "revit_clear_preview",                       # ends temporary isolate + selection in the view; never saved to the model
+    "revit_set_tool_profile",                    # session MCP catalogue only; does not write a model
 }
 
 

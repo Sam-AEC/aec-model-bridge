@@ -8,7 +8,7 @@ import pytest
 from revit_mcp_server.registry_factory import build_registry
 from revit_mcp_server.security.workspace import WorkspaceMonitor
 from revit_mcp_server.tool_metadata import enrich_tool
-from revit_mcp_server.tool_profiles import load_tool_profile
+from revit_mcp_server.tool_profiles import SET_TOOL_PROFILE_TOOL, load_tool_profile
 
 
 def build(tmp_path, profile="full"):
@@ -29,6 +29,8 @@ def test_search_tools_is_visible_and_read_only_in_every_profile(tmp_path, profil
     assert tool is not None and not tool.is_mutating
     provider = registry.lookup_tool_provider("search_tools")
     assert enrich_tool(provider.get_identity(), tool).annotations.readOnlyHint is True
+    switch = registry.lookup_tool(SET_TOOL_PROFILE_TOOL)
+    assert switch is not None and not switch.is_mutating
 
 
 def test_core_finds_hidden_tool_and_names_the_profile(tmp_path):
