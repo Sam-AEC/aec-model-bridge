@@ -236,3 +236,27 @@ def test_read_mode_runs_inside_a_group_that_is_always_rolled_back():
     assert "EndReadGuard(ref readGuard" in source
     assert "group.RollBack();" in source
     assert "group.Commit" not in source.split("EndReadGuard")[1].split("RollBackOpenTransactions")[0]
+
+@pytest.mark.parametrize("snippet", [
+    "import math, os\nos.system('calc')",
+    "import json as j, subprocess\n",
+    "from System import IO\nIO.File.WriteAllText('x', 'y')",
+    "from System.Diagnostics import Process as P\nP.Start('cmd')",
+    "import nt\nnt.system('calc')",
+    "import importlib\nimportlib.import_module('o' + 's')",
+    "import sys\nsys.modules['o' + 's'].system('calc')",
+    "import pathlib\npathlib.Path('x').write_text('y')",
+])
+def test_read_mode_refuses_file_process_and_import_workarounds(snippet):
+    with pytest.raises(read_mode.ReadModeViolation):
+        read_mode.validate_read_script(snippet)
+
+
+def test_read_mode_still_accepts_common_inspection_imports():
+    read_mode.validate_read_script(
+        "import clr\nimport math, json\nfrom System.Collections.Generic import List\n"
+        "from System import Math\nimport sys\nprint(sys.version)")
+
+
+def test_helper_library_still_passes_the_read_rules():
+    read_mode.execute_python_payload({"script": "x = 1", "mode": "read", "helpers": True})
