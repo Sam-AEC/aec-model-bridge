@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-## 1.7.0 - 2026-12-02
+## 1.6.4 - 2026-12-05
+
+- Security: the Rhino bridge (3004) and the Power BI external tool (3006) now listen on 127.0.0.1 only, send no CORS header, refuse a non-loopback Origin (403) and require `Authorization: Bearer <token>` on every request except `GET /health` (401 otherwise, also when no token file exists). The token is the per-user panel token (`%LOCALAPPDATA%\AECModelBridge\panel-hub.token`, `MCP_PANEL_TOKEN_FILE` overrides); the Rhino and Power BI providers send it. UNVERIFIED live: listener changes are build-checked only.
+- Security: the read-mode Python check also catches `import a, os` lists and more module names (nt, posix, importlib, builtins, pathlib, winreg and others), in the server and in the Revit add-in.
+- Security: an Auto approval record is bound to its workspace and must match a copy kept beside the per-user token, so a saved copy of the workspace record cannot be replayed to turn Auto back on after it was switched off.
 
 - `revit_set_tool_profile` switches the MCP tool profile for this server process (one session under stdio) and sends `notifications/tools/list_changed`. A narrower profile is always allowed; a wider profile needs `MCP_REVIT_TOOL_PROFILE_SWITCH=1`. Approval and plan tools stay listed. Hidden tools remain refused until listed, and writes still go through `plan_actions`, approval and `execute_plan`. Tool count is now 331. Fixes #178
 - Add an opt-in Streamable HTTP transport (`MCP_REVIT_HTTP=1`): loopback only, bearer token required (`MCP_REVIT_HTTP_TOKEN`), Host and Origin checks, same tools and approval gate as stdio, no port opened by default. Fixes #204. UNVERIFIED with real HTTP-only clients.

@@ -1,2 +1,0 @@
-- Security: the read-mode Python check also catches `import a, os` lists and more module names (nt, posix, importlib, builtins, pathlib, winreg and others), in the server and in the Revit add-in.
-- Security: an Auto approval record is bound to its workspace and must match a copy kept beside the per-user token, so a saved copy of the workspace record cannot be replayed to turn Auto back on after it was switched off.

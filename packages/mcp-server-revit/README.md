@@ -74,9 +74,8 @@ Set `MCP_REVIT_TOOL_PROFILE=custom` and `MCP_REVIT_TOOL_PROFILE_FILE` to its pat
 Omitted `include` means `["*"]`; an empty include array selects nothing.
 Exclusions always win. A file may also narrow `full`, `daily` or `core`; it cannot
 restore daily's built-in exclusions. Invalid settings stop startup.
-New commands inherit their manifest module's membership. A repository audit
-found no calls to hidden modules in sibling `dynamoscript14`; its context,
-Python, result, plan and execution calls remain available.
+New commands inherit their manifest module's membership. Context, Python,
+result, plan and execution commands stay available in this example profile.
 
 ### Smaller read responses
 
