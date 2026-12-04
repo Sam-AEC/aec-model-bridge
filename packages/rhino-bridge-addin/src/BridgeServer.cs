@@ -11,6 +11,54 @@ namespace RhinoBridge
 {
     public class BridgeServer
     {
+        // Per-user token shared with the MCP server: %LOCALAPPDATA%\AECModelBridge\panel-hub.token
+        // (MCP_PANEL_TOKEN_FILE overrides), sent as "Authorization: Bearer <token>" like the Revit
+        // bridge. Re-read on every request so a hub started later is picked up. Never logged.
+        private static readonly System.Text.RegularExpressions.Regex TokenPattern =
+            new System.Text.RegularExpressions.Regex("^[A-Za-z0-9_-]{43}$");
+
+        private static string? ReadToken()
+        {
+            try
+            {
+                var path = Environment.GetEnvironmentVariable("MCP_PANEL_TOKEN_FILE");
+                if (string.IsNullOrEmpty(path))
+                    path = System.IO.Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                        "AECModelBridge", "panel-hub.token");
+                if (!System.IO.File.Exists(path)) return null;
+                var value = System.IO.File.ReadAllText(path, Encoding.ASCII).Trim();
+                return TokenPattern.IsMatch(value) ? value : null;
+            }
+            catch { return null; }
+        }
+
+        private static bool TokenMatches(string? presented, string expected)
+        {
+            if (presented == null) return false;
+            var a = Encoding.UTF8.GetBytes(presented);
+            var b = Encoding.UTF8.GetBytes(expected);
+            var diff = a.Length ^ b.Length;
+            for (var i = 0; i < Math.Min(a.Length, b.Length); i++) diff |= a[i] ^ b[i];
+            return diff == 0;
+        }
+
+        private static bool IsLoopbackOrigin(string? origin)
+        {
+            if (origin == null) return true;
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
+            return uri.Host == "127.0.0.1" || uri.Host == "localhost" || uri.Host == "[::1]";
+        }
+
+        /// <summary>Null when the request may run; otherwise the status code to refuse with.</summary>
+        private static int? Refusal(HttpListenerRequest request)
+        {
+            if (!IsLoopbackOrigin(request.Headers["Origin"])) return 403;
+            if (request.Url?.AbsolutePath == "/health" && request.HttpMethod == "GET") return null;
+            var token = ReadToken();
+            if (token == null) return 401;
+            return TokenMatches(request.Headers["Authorization"], "Bearer " + token) ? (int?)null : 401;
+        }
         private readonly HttpListener _listener;
         private CancellationTokenSource _cts = new();
         private Task? _listenerTask;
@@ -20,7 +68,6 @@ namespace RhinoBridge
             Port = port;
             _listener = new HttpListener();
             _listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
-            _listener.Prefixes.Add($"http://localhost:{Port}/");
         }
 
         public int Port { get; private set; }
@@ -71,14 +118,18 @@ namespace RhinoBridge
             var request = context.Request;
             var response = context.Response;
 
-            // CORS headers
-            response.Headers.Add("Access-Control-Allow-Origin", "*");
-            response.Headers.Add("Access-Control-Allow-Methods", "POST, GET, OPTIONS");
-            response.Headers.Add("Access-Control-Allow-Headers", "Content-Type");
-
+            // No CORS headers: browsers may not call this bridge. OPTIONS never runs anything.
             if (request.HttpMethod == "OPTIONS")
             {
-                response.StatusCode = 200;
+                response.StatusCode = IsLoopbackOrigin(request.Headers["Origin"]) ? 204 : 403;
+                response.Close();
+                return;
+            }
+
+            var refusal = Refusal(request);
+            if (refusal != null)
+            {
+                response.StatusCode = refusal.Value;
                 response.Close();
                 return;
             }
