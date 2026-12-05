@@ -27,16 +27,16 @@ aec-model-bridge-usage reset           # deletes the counts file
 
 ## The `learned` profile
 
-Set `MCP_REVIT_TOOL_PROFILE=learned` and restart the MCP server. The profile lists:
+Set `MCP_REVIT_TOOL_PROFILE=learned` and restart the MCP server, or call `revit_set_tool_profile` with profile `learned` for this session. The profile lists:
 
 - every `core` tool,
 - the always-loaded tools (`ALWAYS_LOADED_TOOLS`, see [deferred tool loading](deferred-tool-loading.md)),
 - the `MCP_REVIT_LEARNED_TOP_N` most used tools of the last 30 days (default 25, 1 to 200),
-- the approval tools, `search_tools` and `context_report`, which every profile lists.
+- the approval tools, `search_tools`, `context_report` and `revit_set_tool_profile`, which every profile lists.
 
 With fewer than 50 counted calls in the last 30 days, or with counting off, the server uses `daily` instead. `context_report` then shows `profile: daily` and a `profile_detail` line with the reason.
 
-The counts are read once at server start. The tool list stays the same for the whole session, as with every profile; new calls change the list only after a restart. `MCP_REVIT_TOOL_PROFILE_FILE` can narrow `learned` like any other profile, and cannot hide approval tools.
+The counts are read when the profile is chosen (startup or a session switch). New calls change a `learned` list only when the profile is chosen again. `revit_set_tool_profile` can switch the session profile; a wider switch needs `MCP_REVIT_TOOL_PROFILE_SWITCH=1`. `MCP_REVIT_TOOL_PROFILE_FILE` can narrow `learned` like any other profile, and cannot hide approval tools.
 
 Tools outside the list are refused if called, and `search_tools` still finds them and names a profile that shows them.
 

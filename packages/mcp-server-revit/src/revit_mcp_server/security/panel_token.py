@@ -221,6 +221,19 @@ def load_or_create_token(path: Path | None = None) -> str:
     return created
 
 
+def bridge_token() -> str | None:
+    """Token the Rhino and Power BI bridges require (Authorization: Bearer), or None.
+
+    Same per-user file as the panel hub. A missing or malformed file gives None: the
+    client then sends no token and the bridge refuses, it is never let through.
+    """
+    try:
+        return read_token()
+    except PanelTokenError:
+        logger.warning("The panel token file is unusable; Rhino and Power BI bridge calls will be refused.")
+        return None
+
+
 def reviewer_token_path() -> Path:
     override = os.environ.get(REVIEWER_ENV_FILE)
     return Path(override) if override else token_path().with_name(REVIEWER_FILENAME)

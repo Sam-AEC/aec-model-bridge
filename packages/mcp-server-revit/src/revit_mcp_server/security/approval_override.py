@@ -34,7 +34,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from .panel_token import PanelTokenError, read_token
+from .panel_token import PanelTokenError, read_token, token_path
 
 logger = logging.getLogger(__name__)
 
@@ -50,9 +50,21 @@ def override_path(workspace_dir: Path) -> Path:
     return Path(workspace_dir) / OVERRIDE_FILENAME
 
 
-def _sign(token: str, set_at: int, expires_at: int) -> str:
-    message = f"auto|{set_at}|{expires_at}".encode("ascii")
-    return hmac.new(token.encode("ascii"), message, hashlib.sha256).hexdigest()
+def _workspace_id(workspace_dir: Path) -> str:
+    return os.path.normcase(str(Path(workspace_dir).resolve()))
+
+
+def _authority_path(workspace_dir: Path) -> Path:
+    """Copy of the live record next to the token, outside the workspace. Turning Auto off deletes it, so a
+    saved copy of the workspace record cannot be restored to switch Auto back on."""
+    key_path = token_path()
+    key = hashlib.sha256(_workspace_id(workspace_dir).encode("utf-8")).hexdigest()
+    return key_path.with_name(key_path.name + ".auto") / (key + ".json")
+
+
+def _sign(token: str, set_at: int, expires_at: int, workspace_dir: Path) -> str:
+    message = json.dumps(["auto", _workspace_id(workspace_dir), set_at, expires_at], separators=(",", ":"))
+    return hmac.new(token.encode("ascii"), message.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 def clamp_minutes(minutes: Any) -> int:
@@ -68,16 +80,17 @@ def enable_auto(workspace_dir: Path, minutes: Any = DEFAULT_AUTO_MINUTES, *, tok
     now_s = int(time.time() if now is None else now)
     span = clamp_minutes(minutes)
     expires_at = now_s + span * 60
-    record = {"mode": "auto", "set_at": now_s, "expires_at": expires_at, "sig": _sign(token, now_s, expires_at)}
-    path = override_path(workspace_dir)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(record), encoding="utf-8")
-    os.replace(tmp, path)
+    record = {"mode": "auto", "set_at": now_s, "expires_at": expires_at, "sig": _sign(token, now_s, expires_at, workspace_dir)}
+    for path in (_authority_path(workspace_dir), override_path(workspace_dir)):  # authority first
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(record), encoding="utf-8")
+        os.replace(tmp, path)
     return {"expires_at": expires_at, "minutes": span}
 
 
 def disable_auto(workspace_dir: Path) -> None:
+    _authority_path(workspace_dir).unlink(missing_ok=True)  # revoke before cleanup
     try:
         override_path(workspace_dir).unlink()
     except FileNotFoundError:
@@ -117,10 +130,16 @@ def active_override(workspace_dir: Path, *, token: Optional[str] = None, now: Op
         return None
     if not key:
         return None
-    if not hmac.compare_digest(sig, _sign(key, set_at, expires_at)):
+    if not hmac.compare_digest(sig, _sign(key, set_at, expires_at, workspace_dir)):
         global _warned_bad_signature
         if not _warned_bad_signature:
             _warned_bad_signature = True
             logger.warning("Ignoring %s: its signature does not match the panel token.", OVERRIDE_FILENAME)
+        return None
+    try:
+        authority = json.loads(_authority_path(workspace_dir).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None  # turned off, or never turned on for this workspace
+    if authority != record:
         return None
     return {"set_at": set_at, "expires_at": expires_at}

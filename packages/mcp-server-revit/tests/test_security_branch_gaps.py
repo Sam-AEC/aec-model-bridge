@@ -15,14 +15,21 @@ TOKEN = "A" * 43
 NOW = 10_000
 
 
+_SIGNED = "<signed for this workspace>"
+
+
 def _write(tmp_path, record):
-    (tmp_path / ov.OVERRIDE_FILENAME).write_text(
-        record if isinstance(record, str) else json.dumps(record), encoding="utf-8")
+    if isinstance(record, dict) and record.get("sig") == _SIGNED:
+        record = {**record, "sig": ov._sign(TOKEN, NOW, NOW + 600, tmp_path)}
+    text = record if isinstance(record, str) else json.dumps(record)
+    (tmp_path / ov.OVERRIDE_FILENAME).write_text(text, encoding="utf-8")
+    # Same copy enable_auto keeps next to the token, so only the record's own checks decide.
+    ov._authority_path(tmp_path).parent.mkdir(parents=True, exist_ok=True)
+    ov._authority_path(tmp_path).write_text(text, encoding="utf-8")
 
 
 def _valid(**changes):
-    record = {"mode": "auto", "set_at": NOW, "expires_at": NOW + 600,
-              "sig": ov._sign(TOKEN, NOW, NOW + 600)}
+    record = {"mode": "auto", "set_at": NOW, "expires_at": NOW + 600, "sig": _SIGNED}
     record.update(changes)
     return record
 
