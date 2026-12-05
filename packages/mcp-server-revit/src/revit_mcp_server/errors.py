@@ -14,6 +14,10 @@ class BridgeContractError(SchemaValidationError, ValueError):
     """A payload for an add-in command does not match contracts/bridge-commands.json; nothing was sent."""
 
 
+class InvalidArgument(RevitMCPError, ValueError):
+    """The caller passed a malformed argument (for example a plan_id that is not an id); nothing ran."""
+
+
 class BridgeError(RevitMCPError):
     """Signals communication or response issues with the bridge."""
 
