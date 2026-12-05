@@ -52,8 +52,8 @@ wingetcreate submit --token <github-pat> dist\winget\manifests\s\SamAEC\AECModel
 Later versions, once the package exists in `winget-pkgs`, can skip the templates:
 
 ```powershell
-wingetcreate update SamAEC.AECModelBridge --version 1.7.0 `
-  --urls https://github.com/Sam-AEC/aec-model-bridge/releases/download/v1.7.0/AECModelBridge-Setup-1.7.0.exe `
+wingetcreate update SamAEC.AECModelBridge --version 1.6.4 `
+  --urls https://github.com/Sam-AEC/aec-model-bridge/releases/download/v1.6.4/AECModelBridge-Setup-1.6.4.exe `
   --submit --token <github-pat>
 ```
 

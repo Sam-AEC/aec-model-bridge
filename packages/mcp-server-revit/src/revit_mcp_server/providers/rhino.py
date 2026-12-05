@@ -3,6 +3,7 @@ from typing import Any, Dict, List
 
 from ..config import config, BridgeMode
 from ..bridge.client import BridgeClient
+from ..security.panel_token import bridge_token
 from ..security.workspace import WorkspaceMonitor
 from .base import AECProvider, ProviderTool, enrich_mutation_metadata
 
@@ -27,7 +28,7 @@ class RhinoProvider(AECProvider):
         
         url = bridge_url or "http://127.0.0.1:3004"
         bridge_factory = bridge_factory or (lambda u, t=None: BridgeClient(u, token=t))
-        self._bridge = bridge_factory(url, None)
+        self._bridge = bridge_factory(url, bridge_token())
         self._init_tool_mapping()
         self._enrich_tool_metadata()
 

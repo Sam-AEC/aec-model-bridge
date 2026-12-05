@@ -50,7 +50,7 @@ Not copied (read them from the repository):
 > Open-source Revit MCP server (Model Context Protocol) and native Revit add-in. AI assistants such as Claude, Codex and Cursor read and edit the BIM model open in Revit 2024 to 2027. Every model change is a plan that a person approves first (approval gate). Also reads IFC files; Rhino, Grasshopper and Speckle integrations included.
 
 - Protocol: Model Context Protocol, stdio transport. Any MCP client that can start a local server works.
-- Tools: 327 in the default setup, counted in mock mode. Revit has 112 of them.
+- Tools: 331 in the default setup, counted in mock mode. Revit has 112 of them.
 - Safety: tools that change the model are blocked until a plan is approved. An unattended mode exists and is opt-in.
 - Platform: live Revit work needs Windows and a licensed Revit. Mock mode (sample data) needs neither.
 - Licence: GPL-3.0-or-later with the Revit Linking Exception, plus a commercial option.
@@ -161,7 +161,7 @@ python ../../scripts/version.py check       # VERSION, pyproject and manifests m
 
 **AI assistants read the Revit model you have open. By default, nothing in it changes until you approve a plan.**
 
-Open-source Revit MCP server · Revit 2024 – 2027 · 327 tools · Claude, Codex, Cursor and other MCP clients
+Open-source Revit MCP server · Revit 2024 – 2027 · 331 tools · Claude, Codex, Cursor and other MCP clients
 
 [![CI](https://img.shields.io/github/actions/workflow/status/Sam-AEC/aec-model-bridge/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Sam-AEC/aec-model-bridge/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Sam-AEC/aec-model-bridge?style=flat-square&color=0F766E)](https://github.com/Sam-AEC/aec-model-bridge/releases/latest)
@@ -317,14 +317,14 @@ status. It is not on the Marketplace.
 | --- | --- | --- |
 | Revit | 112 | Read the model, edit elements, parameters, views, sheets, schedules, exports, worksharing |
 | Approval | 6 | Plan, review, approve, execute and roll back changes; show the workspace policy |
-| Modules | 127 | Snapshot inspection, parameter grids, QA/QC checks, recipes, reports, selections |
+| Modules | 130 | Snapshot inspection, parameter grids, QA/QC checks, recipes, reports, selections |
 | Rhino and Grasshopper | 19 | Geometry, layers, materials, boolean operations |
 | Speckle | 17 | Projects, models, versions, send and receive |
 | Navisworks | 15 | Model tree, viewpoints, clash tests (in progress) |
 | IFC | 7 | Read IFC files without Revit |
-| Graph, snapshots, exports, jobs | 24 | Graph audits, snapshot diffs, SQLite export, background jobs |
+| Graph, snapshots, exports, jobs | 25 | Graph audits, snapshot diffs, SQLite export, background jobs |
 
-327 tools are listed in the default setup (counted from the current server in
+331 tools are listed in the default setup (counted from the current server in
 mock mode). Autodesk Data tools appear when APS credentials are configured. The
 [tool reference](docs/tools-generated.md) lists every tool. Each tool carries
 MCP annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`,
@@ -1093,7 +1093,7 @@ Any framework with an MCP stdio client can launch the server and call its tools.
 
 ## What will not work directly
 
-A client that accepts only a remote MCP server over HTTP cannot start a local stdio server. Many browser-based chat apps work this way. A local proxy can expose a stdio server over HTTP. That opens your model to anything that can reach the proxy, so read [Security](security.md) first. The server is designed for a single machine, with the Revit add-in on loopback.
+A client that accepts only a remote MCP server over HTTP cannot start a local stdio server. Many browser-based chat apps work this way. Remote access is not supported. For a client on the same machine, the opt-in Streamable HTTP transport (`MCP_REVIT_HTTP=1`, loopback only, bearer token required) serves the same tools and approval gate; read [Security](security.md) first. Its live behaviour with real clients is UNVERIFIED. A proxy that exposes the server beyond loopback opens your model to anything that can reach it. The server is designed for a single machine, with the Revit add-in on loopback.
 
 Live work always needs the Revit add-in. The server talks to a running copy of Revit on Windows.
 
@@ -1323,10 +1323,15 @@ The server has three modes. Set the mode with `MCP_REVIT_MODE`.
 | `MCP_REVIT_READ_MAX_CHARS` | No | `20000` | Size cap in characters for read-only tool results; `0` turns it off. Longer results are cut at list rows and carry a cursor. `response_options.max_chars` overrides it per call. A value that is not an integer is ignored. Read on each call. See [Read result cursors](read-cursors.md). |
 | `MCP_REVIT_READ_CURSOR_TTL` | No | `600` | Seconds a read cursor stays valid, from 1 to 3600. Read when a cursor is stored or checked. |
 | `MCP_REVIT_APPROVAL_MODE` | No | `ask_first` | One of `look_only`, `ask_first` (alias `required`) or `auto`; trimmed and case-insensitive. `look_only` refuses every tool that changes the model and lets reads through. `ask_first` needs a `plan_id` for an approved plan before a model change runs. `auto` turns the approval check off. Any other value fails closed to `ask_first` and logs a warning. The mode cannot be changed over MCP. Live-Revit behaviour is UNVERIFIED. See [Security](security.md). Leave it at `ask_first` unless you have a reason. |
-| `MCP_REVIT_TOOL_PROFILE` | No | `full` | Which tools the MCP server lists: `full` (all, about 80k tokens), `daily` (hides Rhino, Speckle, Navisworks, IFC, MEP and a few more, about 62k), `core` (54 tools for the coordinator loop, about 14k), `learned` (`core`, the always-loaded tools and your most used tools from the local usage counts; falls back to `daily` with too little data, see [Learned profile](learned-profile.md)) or `custom` (needs the file below). Tools outside the profile are not listed and calls to them are refused. Read once at startup; restart the MCP server to change it. Approval tools are always visible. See [MCP token budget](mcp-token-budget.md). |
+| `MCP_REVIT_TOOL_PROFILE` | No | `full` | Which tools the MCP server lists: `full` (all, about 80k tokens), `daily` (hides Rhino, Speckle, Navisworks, IFC, MEP and a few more, about 62k), `core` (54 tools for the coordinator loop, about 14k), `learned` (`core`, the always-loaded tools and your most used tools from the local usage counts; falls back to `daily` with too little data, see [Learned profile](learned-profile.md)) or `custom` (needs the file below). Tools outside the profile are not listed and calls to them are refused. Read at startup as the process's first profile. `revit_set_tool_profile` can change it for this server process (one session under stdio). Approval tools are always visible. See [MCP token budget](mcp-token-budget.md). |
 | `MCP_REVIT_TOOL_PROFILE_FILE` | No | unset | JSON file with `include` / `exclude` provider or module ID globs. Required for `custom`; narrows `full`, `daily`, `core` or `learned`. |
+| `MCP_REVIT_TOOL_PROFILE_SWITCH` | No | unset | `1` allows `revit_set_tool_profile` to switch to a wider profile for this session. Unset or any other value: only a narrower or equal profile is allowed. The switch is not persisted; the next start uses `MCP_REVIT_TOOL_PROFILE` again. |
 | `MCP_REVIT_LEARNED_TOP_N` | No | `25` | How many of the most used tools of the last 30 days `learned` adds to `core` and the always-loaded tools. Whole number from 1 to 200; any other value stops the server at startup. |
 | `MCP_REVIT_USAGE_COUNTS` | No | `off` | `on` turns on local tool usage counts in `<workspace>/usage/tool-usage.json`: tool names, calls per day and last-used day only. `off` (or `0`, `false`, `no`) counts nothing and writes no file; `learned` then falls back to `daily`. Any other value stops the server at startup. Nothing is sent anywhere. See [Learned profile](learned-profile.md). |
+| `MCP_REVIT_HTTP` | No | `0` | `1` serves MCP over Streamable HTTP at `http://127.0.0.1:<port>/mcp` instead of stdio. Off by default: no port is opened. Any value other than `1`/`0` (also `true`/`false`, `yes`/`no`, `on`/`off`) stops the server at startup. See [Security](security.md). |
+| `MCP_REVIT_HTTP_TOKEN` | Yes, when `MCP_REVIT_HTTP` is on | none | Bearer token for the HTTP transport, at least 16 characters. Clients send `Authorization: Bearer <token>`. The server refuses to start without it and never logs it. |
+| `MCP_REVIT_HTTP_HOST` | No | `127.0.0.1` | Only `127.0.0.1` or `localhost` is accepted (both bind 127.0.0.1). Any other value stops the server at startup. |
+| `MCP_REVIT_HTTP_PORT` | No | `8765` | Port of the HTTP transport, 1 to 65535. |
 | `MCP_REVIT_APPROVAL_TTL` | No | `28800` (8 hours) | Seconds an approved plan stays usable. After that the plan moves to `expired` and a person must approve a new plan; it is never renewed silently. `0` turns the limit off. A negative, fractional or non-numeric value falls back to the default (it never turns the limit off) and logs a warning. Checked when a call runs, not by a timer. See [ADR 0017](adr/0017-approval-document-binding-and-expiry.md). |
 | `MCP_REVIT_PENDING_TTL` | No | `1209600` (14 days) | Seconds a drafted, not yet approved plan can still be approved. Older pending plans are left out of `list` and `list_pending_plans` (counted as `expired_hidden`; `list --all` or `include_expired` shows them), cannot be approved, and are never deleted. `0` turns the limit off. Same fallback rule as above. |
 | `MCP_REVIT_TOOL_TIMEOUT` | No | `300` | Seconds a direct MCP tool call may run. `0` turns the default off. A negative or non-numeric value falls back to `300` and logs a warning. Not applied to `run_async` jobs, MCP tasks or panel hub calls. A read that runs out of time is stopped and refused with kind `tool_timeout`. A write is not stopped and not reported as failed, because it may still be running in Revit: its approved action stays used and is recorded as running (`timeout_<id>`), like a call that came back `running`, so it is never run again. If the write finishes while the server runs, the action is closed with its real result; otherwise a person runs `aec-model-bridge-approve recover`. Read once at startup. See [Timeouts and rate limits](#timeouts-and-rate-limits). |
@@ -1750,7 +1755,7 @@ A tool failure reaches an MCP client in one of two shapes:
 Refusals never change the model. A refused write needs a new plan that a person approves.
 For logs and connection problems see [troubleshooting](troubleshooting.md).
 
-Entries: 152.
+Entries: 153.
 
 ## Tool error kinds
 
@@ -2512,7 +2517,7 @@ Set by module tools as `kind` in an `ok: false` result, next to `message`, `elem
 
 ## Exception classes
 
-Raised inside the server. The MCP layer turns most of them into one of the tool error kinds above, with the class message as text. Entries: 27.
+Raised inside the server. The MCP layer turns most of them into one of the tool error kinds above, with the class message as text. Entries: 28.
 
 ### `ApprovalExpired`
 
@@ -2585,6 +2590,12 @@ Raised inside the server. The MCP layer turns most of them into one of the tool 
 - When: Server code tried to ask the person a question for an approval tool, from the approval code, or for something that looks like a secret.
 - What to do: Nothing for the client. Plan approval comes only from a person in the panel or the CLI; this is a server bug if it is ever seen.
 - Source: `packages/mcp-server-revit/src/revit_mcp_server/elicitation.py`
+
+### `HttpConfigError`
+
+- When: MCP_REVIT_HTTP is on but the host is not loopback, the port is invalid, or MCP_REVIT_HTTP_TOKEN is missing or shorter than 16 characters. The server refuses to start.
+- What to do: Fix the MCP_REVIT_HTTP_* settings, or unset MCP_REVIT_HTTP to use stdio.
+- Source: `packages/mcp-server-revit/src/revit_mcp_server/http_transport.py`
 
 ### `IncrementalMergeError`
 
@@ -2879,6 +2890,24 @@ The C# Revit bridge has two modes:
 
 ### Named-pipe transport (opt-in, UNVERIFIED)
 Any local process, including one of another Windows user, can connect to a loopback port. With `AEC_BRIDGE_TRANSPORT=pipe` set for Revit, the add-in also opens a named pipe whose ACL allows only the current Windows user, and publishes its name as `pipe_name` in the registry entry. With `MCP_REVIT_BRIDGE_TRANSPORT=pipe` the Python server sends requests over that pipe, with the same JSON and the same session token. The client refuses a pipe that is not served by the Revit process in the registry entry. The HTTP port stays open in this release, so the pipe does not yet remove the loopback exposure. If the selected entry has no pipe, the server warns and uses HTTP. The pipe ACL and live behaviour are UNVERIFIED in a live Windows session. See [ADR 0021](adr/0021-named-pipe-transport.md).
+
+### Streamable HTTP transport (opt-in)
+The MCP server speaks stdio by default and opens no port. Setting `MCP_REVIT_HTTP=1` makes it serve MCP over Streamable HTTP at `http://127.0.0.1:<port>/mcp` instead, for clients that accept only an HTTP server. It serves the same tools from the same registry and the same approval gate as stdio; it adds no write path.
+
+Threat model:
+
+- **Off by default.** Without `MCP_REVIT_HTTP=1` no socket is created. A value other than `1`, `true`, `yes`, `on`, `0`, `false`, `no`, `off` or empty is refused at startup.
+- **Loopback only.** The server binds `127.0.0.1`. `MCP_REVIT_HTTP_HOST` accepts only `127.0.0.1` and `localhost`; any other host, including `0.0.0.0`, stops the server with an error. The port is `MCP_REVIT_HTTP_PORT` (default 8765).
+- **Required bearer token.** `MCP_REVIT_HTTP_TOKEN` must be set to at least 16 characters, otherwise the server does not start. Every request needs `Authorization: Bearer <token>`; a missing or wrong token gets `401` with the same body. The check uses `hmac.compare_digest` and runs on every path. The token is never logged or put in an error message. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+- **Host and Origin.** `Host` must be `127.0.0.1` or `localhost` (403 otherwise). An `Origin` header, when present, must be an `http` or `https` origin on `127.0.0.1`, `localhost` or `[::1]` (403 otherwise, including `Origin: null`). This blocks DNS rebinding and pages served from other sites. These checks run before the token check.
+- **Approval gate unchanged.** Tools that change a model still need `plan_actions`, a human approval in the panel or with `aec-model-bridge-approve`, and `execute_plan`. The tools that approve, reject or roll back plans stay unreachable from MCP.
+
+What it does not protect against:
+
+- Other local users or processes that can read the token (the client's configuration or the process environment). Anything holding the token can call every tool the stdio server exposes, within the approval gate.
+- Another local process that binds the port first. A client that sends the token to a port it did not start can leak it.
+- Eavesdropping or tampering on the machine: traffic is plain HTTP on loopback and the token is not rotated.
+- Remote access. Do not put this port behind a tunnel, reverse proxy or port forward.
 
 ### Panel HTTP shim (`panel_server.py`)
 The panel hub (`aec-model-bridge-panel-server`, default port 8787) listens on `127.0.0.1` and serves `/execute`, `/agent/chat`, `/diagnostics`, `/reports`, `/agent/providers` and `/health`. Its only intended caller is the add-in's C# `HubClient`. Every request is checked:
@@ -3767,7 +3796,7 @@ The result gives pass, fail or skipped per specification (skipped means the spec
 
 Measured 2026-11-05 with `MCP_REVIT_MODE=mock`, the supplied Python interpreter, a temporary workspace, no user modules or provider credentials, and no Revit model execution. Baseline captured at `87d1d1bb5312ccb9868786860cbc66f76c47b895` before production changes; results were reported before edits.
 
-The checkout exposes **327** tools rather than the estimated 298. Sizes use SDK compact `ListToolsResult` / `CallToolResult` JSON (excluding JSON-RPC framing). Token estimates are characters / 4, not tokenizer counts or billed context. UTF-8 bytes, characters, inputs and per-tool data are retained in the JSON evidence files.
+The checkout exposes **331** tools rather than the estimated 298. Sizes use SDK compact `ListToolsResult` / `CallToolResult` JSON (excluding JSON-RPC framing). Token estimates are characters / 4, not tokenizer counts or billed context. UTF-8 bytes, characters, inputs and per-tool data are retained in the JSON evidence files.
 
 ## Initial profile and response pass
 
@@ -4953,8 +4982,8 @@ Ordered list for shipping from `dev` to `main`. Section 2 has no PASS or FAIL re
 
 ## 0. Release flow
 
-- Open one release PR from `dev` into `main` and merge it with a merge commit.
-- `dev` is frozen while that PR is open. PRs into `dev` wait until it lands. The `release-freeze` workflow fails on PRs into `dev` while a `dev` into `main` PR is open; add `release-freeze` as a required check on `dev`.
+- Open one release PR into `main` from `dev`, or from a `release/*` branch of this repository when `dev` conflicts with `main`. Merge it with a merge commit.
+- `dev` is frozen while that PR is open. PRs into `dev` wait until it lands. The `release-freeze` workflow fails on PRs into `dev` while a PR into `main` is open whose head is `dev` or a `release/*` branch of this repository; add `release-freeze` as a required check on `dev`.
 - Tag after the release PR is merged, from the merge commit on `main`.
 - Issues fixed on `dev` carry the `fixed-in-dev` label and close when the release reaches `main`.
 
@@ -4982,6 +5011,7 @@ Run on a Windows machine with Revit, starting with the write test in section 5. 
 5. Windows ACL on `%LOCALAPPDATA%\AECModelBridge\panel-hub.token`: only the current user has access. Windows does not re-verify the ACL on read.
 6. The Revit 2024 Release build and authenticated panel backend passed on 14 October 2026. Build and run the net8 and net10 targets as well, and repeat the release checks on each supported year.
 7. Verify the panel review card and explicit Dev mode (Settings, Dev mode). Dev must stay visibly enabled until switched off, audit its writes, and preserve read-mode guards, filesystem scope and supplied-plan checks.
+8. Image return (issue #211, UNVERIFIED). Call `revit_export_image` with `return_image: true` on a view that has been opened. The result should hold the JSON text and one PNG image block, and the file should stay in the workspace. Then export a large view (more than 2 MB) and check the refusal names the 2 MB cap.
 
 Results for 1.6.0, Revit 2026.5, scratch copy of the Snowdon Towers sample, 2026-11-26:
 - 1 PASS: a two-action `revit_set_parameter_value` plan, approved by the person in the panel, wrote both values. No crash.
@@ -5014,14 +5044,14 @@ Results for 1.6.0, Revit 2026.5, scratch copy of the Snowdon Towers sample, 2026
 ## 4. Steps only the maintainer can do
 
 1. Open the pull request from `dev` to `main` and review it. Do not merge until sections 1 and 2 are done or their gaps are accepted in writing.
-2. Import the repository rulesets in GitHub settings.
+2. Import the repository rulesets in GitHub settings. Once, for CI tagging: create a fine-grained token as a repository admin (this repository only, Contents: read and write) and save it as the repository secret `RELEASE_TAG_TOKEN`. The tag ruleset lets only admins create `v*` tags, and a personal repository cannot add GitHub Actions as a bypass actor. Without the secret `tag-release.yml` skips and the tag is pushed by hand.
 3. Upload `docs/images/readme/social-preview.png` under repository Settings, General, Social preview. Only an admin can set it.
 4. Enable the docs site: repository Settings, Pages, Build and deployment, Source: GitHub Actions. `.github/workflows/docs.yml` then deploys the MkDocs site on the next push to `main` that touches `docs/` or `mkdocs.yml` (or run the workflow by hand). Until then the deploy job fails and the site is not published.
 5. Enable Discussions and create the categories in [maintainer/discussions.md](maintainer/discussions.md).
 6. Have counsel review the licences and the rule packs ([rule-packs.md](rule-packs.md), [LICENSING.md](../LICENSING.md)).
 7. Have native speakers review the 16 translated READMEs in `docs/i18n/`, including the Plans view note, approval and undo wording, and the current screenshot alt text. Source corrections do not establish native-language review.
 8. Run a pilot with BIM coordinators. None has been run yet.
-9. Tag and publish the release ([versioning.md](versioning.md)).
+9. Merge the release PR into `main`. `.github/workflows/tag-release.yml` then creates the annotated tag `v<VERSION>` on the merge commit with `RELEASE_TAG_TOKEN`; that tag push starts `release.yml`. It skips quietly if the tag already exists. Pushing the tag by hand still works ([versioning.md](versioning.md)).
 
 ## 5. Minimal safe write test
 
@@ -5182,6 +5212,8 @@ download to a GitHub release; Marketplace publishing is a separate step.
    git tag v1.4.0
    git push --follow-tags
    ```
+
+   For a release PR merged into `main` from `dev` or `release/*`, `tag-release.yml` creates the tag `v<VERSION>` on the merge commit when the `RELEASE_TAG_TOKEN` secret is set, which starts the release, so the manual tag in step 3 is not needed. A tag pushed by hand also works.
 
 4. The **Build GitHub Release** workflow starts on the tag. It confirms the tag, `VERSION`, every manifest and the changelog agree, runs the Python tests, builds the add-in and installer bundle, and publishes the GitHub release with the changelog section as its notes.
 5. For stable tags the release workflow then starts **Publish MCP Server**, which fills in the bundle hash and publishes to the MCP Registry. Pre-releases are not sent to the registry.

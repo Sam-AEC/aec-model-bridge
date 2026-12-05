@@ -148,3 +148,20 @@ def test_hub_route_switches_on_reports_expiry_and_switches_off(hub):
 def test_hub_route_rejects_unknown_modes(hub):
     port, token, _ = hub
     assert _call(port, "POST", "/approval-mode", token, {"mode": "yolo", "confirm": True})[0] == 400
+
+def test_saved_record_cannot_be_restored_after_auto_is_turned_off(tmp_path):
+    gate = _gate(tmp_path)
+    ov.enable_auto(gate.workspace_dir, 60, token=TOKEN, now=1000)
+    saved = ov.override_path(gate.workspace_dir).read_text(encoding="utf-8")
+    ov.disable_auto(gate.workspace_dir)
+    ov.override_path(gate.workspace_dir).write_text(saved, encoding="utf-8")  # an agent restores its copy
+    assert ov.active_override(gate.workspace_dir, token=TOKEN, now=1001) is None
+
+
+def test_record_signed_for_one_workspace_does_not_work_in_another(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    ov.enable_auto(a, 60, token=TOKEN, now=1000)
+    b.mkdir()
+    ov.override_path(b).write_text(ov.override_path(a).read_text(encoding="utf-8"), encoding="utf-8")
+    assert ov.active_override(a, token=TOKEN, now=1001) is not None
+    assert ov.active_override(b, token=TOKEN, now=1001) is None

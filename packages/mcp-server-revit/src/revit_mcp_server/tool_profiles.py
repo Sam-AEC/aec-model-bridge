@@ -1,7 +1,9 @@
-"""Startup-only MCP tool selection by provider and manifest module identity.
+"""MCP tool selection by provider and manifest module identity.
 
 Profiles reduce discovery and dispatch, not authorization. The panel constructs
 its own unrestricted registry; every exposed write still uses the approval gate.
+The startup env chooses the first profile; ``revit_set_tool_profile`` may switch
+it for the session.
 """
 from __future__ import annotations
 
@@ -78,6 +80,8 @@ LEARNED_TOP_N_DEFAULT = 25
 LEARNED_TOP_N_MAX = 200
 LEARNED_MIN_CALLS = 50
 PROFILE_NAMES = ("full", "daily", "core", "learned", "custom")
+SET_TOOL_PROFILE_TOOL = "revit_set_tool_profile"
+PROFILE_SWITCH_ENV = "MCP_REVIT_TOOL_PROFILE_SWITCH"
 
 
 class ToolProfileBlocked(BridgeError):
@@ -108,7 +112,9 @@ class ToolProfile:
     def refusal(self, tool_name: str) -> ToolProfileBlocked:
         return ToolProfileBlocked(
             f"Tool '{tool_name}' is hidden by MCP tool profile '{self.name}'. "
-            "Set MCP_REVIT_TOOL_PROFILE=daily or full (or edit MCP_REVIT_TOOL_PROFILE_FILE) "
+            f"Call {SET_TOOL_PROFILE_TOOL} with profile daily or full for this session "
+            f"(a wider profile needs {PROFILE_SWITCH_ENV}=1), or set "
+            "MCP_REVIT_TOOL_PROFILE=daily or full (or edit MCP_REVIT_TOOL_PROFILE_FILE) "
             "and restart the MCP server to make it available."
         )
 
@@ -120,8 +126,9 @@ def load_tool_profile(environ: Mapping[str, str] | None = None,
 
     The optional file narrows any profile; custom requires a file. Exclusions
     always win, including daily's built-in exclusions, except that the approval
-    provider is never hidden: an exclusion matching it is refused. No file is reread later.
-    `learned` reads the usage counts once here (``usage_data`` overrides the file, for tests).
+    provider is never hidden: an exclusion matching it is refused. A session
+    switch may read the file and usage counts again; the env is not written.
+    `learned` reads the usage counts here (``usage_data`` overrides the file, for tests).
     """
     env = os.environ if environ is None else environ
     name = env.get("MCP_REVIT_TOOL_PROFILE", "full")
@@ -162,6 +169,32 @@ def load_tool_profile(environ: Mapping[str, str] | None = None,
                 )
         exclude += tuple(data.get("exclude", []))
     return ToolProfile(name=name, include=include, exclude=exclude, tools=tools, detail=detail)
+
+
+def wider_switch_allowed(environ: Mapping[str, str] | None = None) -> bool:
+    """True only when MCP_REVIT_TOOL_PROFILE_SWITCH=1. Any other value refuses a wider switch."""
+    env = os.environ if environ is None else environ
+    return env.get(PROFILE_SWITCH_ENV, "").strip() == "1"
+
+
+def profile_for_session(name: str, environ: Mapping[str, str] | None = None,
+                        usage_data: Mapping[str, Any] | None = None,
+                        today: date | None = None) -> ToolProfile:
+    """Build a profile for a session switch. Does not write the env; the next start is unchanged."""
+    env = dict(os.environ if environ is None else environ)
+    env["MCP_REVIT_TOOL_PROFILE"] = name
+    return load_tool_profile(env, usage_data=usage_data, today=today)
+
+
+def profile_exposes_more(target: ToolProfile, current: ToolProfile, providers: Any) -> bool:
+    """True if target would expose any tool current hides. Fail closed: incomparable sets are wider."""
+    for provider in providers:
+        pid = provider.get_identity()
+        for tool in provider.get_capabilities():
+            if target.allows(pid, tool.module_id, tool.name) and not current.allows(
+                    pid, tool.module_id, tool.name):
+                return True
+    return False
 
 
 def learned_top_n(environ: Mapping[str, str]) -> int:

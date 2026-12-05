@@ -22,8 +22,10 @@ internal static class ReadModeRules
         ("eval", new Regex(@"\beval\b", RegexOptions.CultureInvariant)),
         ("exec", new Regex(@"\bexec(?:file)?\b", RegexOptions.CultureInvariant)),
         ("__import__", new Regex(@"\b__import__\b", RegexOptions.CultureInvariant)),
-        ("os_modules", new Regex(@"\b(?:import|from)\s+(?:os|subprocess|shutil|socket|ctypes|urllib\w*|http|ftplib|smtplib|pickle|marshal|webbrowser|tempfile|glob|io)\b", RegexOptions.CultureInvariant)),
-        ("System.IO", new Regex(@"\bSystem\s*\.\s*(?:IO|Net|Reflection)\b|\bProcess(?:StartInfo)?\s*[.(]", RegexOptions.CultureInvariant)),
+        ("os_modules", new Regex(@"\b(?:import\s+(?:[\w.]+(?:\s+as\s+\w+)?\s*,\s*)*|from\s+)(?:os|subprocess|shutil|socket|ctypes|urllib\w*|http|ftplib|smtplib|pickle|marshal|webbrowser|tempfile|glob|io|nt|posix|importlib|builtins|__builtin__|_winapi|winreg|_winreg|msvcrt|pathlib|shelve|codecs)\b", RegexOptions.CultureInvariant)),
+        ("from_System", new Regex(@"\bfrom\s+System\s+import\s[^\n]*\b(?:IO|Net|Reflection|Diagnostics)\b", RegexOptions.CultureInvariant)),
+        ("sys_modules", new Regex(@"\bsys\s*\.\s*modules\b", RegexOptions.CultureInvariant)),
+        ("System.IO", new Regex(@"\bSystem\s*\.\s*(?:IO|Net|Reflection)\b|\bSystem\s*\.\s*Diagnostics\s*\.\s*Process|\bSystem\s*\.\s*Diagnostics\s+import\s[^\n]*(?:\bProcess|\*)|\bProcess(?:StartInfo)?\s*[.(]", RegexOptions.CultureInvariant)),
         ("open", new Regex(@"(?<![\w.])(?:open|file)\s*\(", RegexOptions.CultureInvariant)),
     };
 

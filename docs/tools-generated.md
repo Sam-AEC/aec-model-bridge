@@ -74,8 +74,11 @@ This catalog lists all tools exposed by the AEC Model Bridge providers.
 
 | Tool Name | Description | Mutating? | Execution Type |
 | --- | --- | --- | --- |
+| `bcf_exchange_create_server_topic` | Create a Topic on a BCF 3. | Yes | sync |
 | `bcf_exchange_export_bcf` | Save issues (your own list and/or the recorded QA/QC issues) to a BCF 2. | No | sync |
 | `bcf_exchange_import_bcf` | Read a BCF. | No | sync |
+| `bcf_exchange_list_server_topics` | List Topics on a BCF 3. | No | sync |
+| `bcf_exchange_update_server_topic` | Update a Topic on a BCF 3. | Yes | sync |
 | `clash_triage_import_clash_report` | Read a Navisworks XML clash report or a BCF. | No | sync |
 | `clash_triage_list_clash_issues` | List the clash issues recorded by clash triage, optionally filtered by status and match confidence. | No | sync |
 | `clash_triage_match_clashes` | Match each clash from a Navisworks clash test to the Revit elements it involves, by UniqueId or IFC GUID, and say how sure each match is (exact, ambiguous or unmatched). | No | sync |
@@ -419,5 +422,6 @@ This catalog lists all tools exposed by the AEC Model Bridge providers.
 | Tool Name | Description | Mutating? | Execution Type |
 | --- | --- | --- | --- |
 | `context_report` | Report what this server's tool list costs in context: active profile, listed tool count, approximate characters and tokens (chars/4), the 10 largest tool definitions, the most used tools from local usage counts and tips to use less. | No | sync |
+| `revit_set_tool_profile` | Switch the MCP tool profile for this session and send notifications/tools/list_changed. | No | sync |
 | `search_tools` | Search every tool this server has, including tools the current profile hides, and return the best matches with their schemas. | No | sync |
 
