@@ -194,6 +194,7 @@ async def test_check_health_in_mock_mode_does_not_require_a_bridge(tmp_path):
 def test_rhino_bridge_token_comes_from_the_panel_token_file(tmp_path, monkeypatch):
     token_file = tmp_path / "panel-hub.token"
     token_file.write_text("C" * 43, encoding="ascii")
+    token_file.chmod(0o600)  # POSIX: the loader accepts owner-only files
     monkeypatch.setenv("MCP_PANEL_TOKEN_FILE", str(token_file))
     seen = {}
 
@@ -220,6 +221,7 @@ def test_rhino_missing_token_file_sends_no_token(tmp_path, monkeypatch):
 def test_rhino_default_client_sends_bearer_header(tmp_path, monkeypatch):
     token_file = tmp_path / "panel-hub.token"
     token_file.write_text("D" * 43, encoding="ascii")
+    token_file.chmod(0o600)  # POSIX: the loader accepts owner-only files
     monkeypatch.setenv("MCP_PANEL_TOKEN_FILE", str(token_file))
     provider = RhinoProvider(workspace=WorkspaceMonitor([tmp_path]), mode=BridgeMode.mock)
     try:

@@ -230,6 +230,7 @@ async def test_shutdown_tolerates_bridge_without_close(tmp_path):
 def test_bridge_token_comes_from_the_panel_token_file(tmp_path, monkeypatch):
     token_file = tmp_path / "panel-hub.token"
     token_file.write_text("A" * 43, encoding="ascii")
+    token_file.chmod(0o600)  # POSIX: the loader accepts owner-only files
     monkeypatch.setenv("MCP_PANEL_TOKEN_FILE", str(token_file))
     seen = {}
 
@@ -258,6 +259,7 @@ def test_malformed_token_file_sends_no_token(tmp_path, monkeypatch):
 def test_default_client_sends_bearer_header(tmp_path, monkeypatch):
     token_file = tmp_path / "panel-hub.token"
     token_file.write_text("B" * 43, encoding="ascii")
+    token_file.chmod(0o600)  # POSIX: the loader accepts owner-only files
     monkeypatch.setenv("MCP_PANEL_TOKEN_FILE", str(token_file))
     provider = PowerBIProvider(workspace=WorkspaceMonitor([tmp_path]), mode=BridgeMode.mock)
     try:
