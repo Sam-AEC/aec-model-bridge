@@ -12,7 +12,7 @@ A tool failure reaches an MCP client in one of two shapes:
 Refusals never change the model. A refused write needs a new plan that a person approves.
 For logs and connection problems see [troubleshooting](troubleshooting.md).
 
-Entries: 153.
+Entries: 154.
 
 ## Tool error kinds
 
@@ -774,7 +774,7 @@ Set by module tools as `kind` in an `ok: false` result, next to `message`, `elem
 
 ## Exception classes
 
-Raised inside the server. The MCP layer turns most of them into one of the tool error kinds above, with the class message as text. Entries: 28.
+Raised inside the server. The MCP layer turns most of them into one of the tool error kinds above, with the class message as text. Entries: 29.
 
 ### `ApprovalExpired`
 
@@ -871,6 +871,12 @@ Raised inside the server. The MCP layer turns most of them into one of the tool 
 - When: A panel request cannot be routed to exactly one running Revit.
 - What to do: Pass instance with the integer pid of the Revit process, or leave only one Revit open.
 - Source: `packages/mcp-server-revit/src/revit_mcp_server/panel_server.py`
+
+### `InvalidArgument`
+
+- When: An argument is malformed, for example a plan_id that is not an id. Nothing ran.
+- What to do: Fix the argument and call again. Take plan ids from plan_actions or list_pending_plans.
+- Source: `packages/mcp-server-revit/src/revit_mcp_server/errors.py`
 
 ### `PanelTokenError`
 
