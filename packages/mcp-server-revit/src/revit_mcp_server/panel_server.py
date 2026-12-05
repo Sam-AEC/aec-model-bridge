@@ -38,7 +38,7 @@ from . import __version__, agent_bridge
 from . import agent_native
 from . import call_limits
 from .config import config
-from .errors import CommandFailed, RevitMCPError
+from .errors import CommandFailed, InvalidArgument, RevitMCPError
 from .registry_factory import build_registry
 from .security.approval import HUMAN_ONLY_TOOLS
 from .security.safe_paths import PLAN_ID_RE
@@ -940,7 +940,7 @@ class PanelRequestHandler(BaseHTTPRequestHandler):
             else:
                 result = redact_data(result)
             self._send_json(200, {"ok": True, "result": result})
-        except ReadModeViolation as e:
+        except (ReadModeViolation, InvalidArgument) as e:
             self._send_json(400, {"ok": False, "error": redact_data(str(e))})
         except CommandFailed as e:
             failure = {"ok": False, "error": redact_data(str(e))}

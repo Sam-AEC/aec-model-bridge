@@ -181,6 +181,25 @@ class GateMachine(RuleBasedStateMachine):
                 return action_id
         return None
 
+    def _auto_open(self, p: Optional[ModelPlan], wanted: str) -> Any:
+        """Auto (not Dev) call with a plan_id the strict claim refused, read from the plan file as
+        the gate does: None when no action matches (an unplanned call), the action id it claims,
+        or False when every matching action already ran."""
+        if p is None:
+            return None
+        try:
+            actions = json.loads(self._plan_file(p.plan_id).read_text()).get("actions", [])
+        except (OSError, ValueError):
+            return None
+        matching = [a for a in actions if a.get("tool") == SET
+                    and canonical_arguments(a.get("arguments", {})) == wanted]
+        if not matching:
+            return None
+        for a in matching:
+            if a.get("state") in ("pending", None) and a.get("action_id") not in p.consumed:
+                return a["action_id"]
+        return False
+
     def _consume(self, p: ModelPlan, action_id: str) -> None:
         p.consumed.add(action_id)
         if len(p.consumed) == len(p.actions):
@@ -304,13 +323,16 @@ class GateMachine(RuleBasedStateMachine):
         claim = self._claimable(target, canonical_arguments(args)) if "plan_id" in args else None
         mode = self.effective
         rule_now = write_rule(mode, self.dev_active)
+        auto_open: Any = None
         if mode == "look_only":
             should_write = False
         elif "plan_id" not in args:
             # Unplanned writes: exactly what write_rule tells the client.
             should_write = rule_now["writes_allowed"] and not rule_now["plans_required"]
         elif mode == "auto" and not self.dev_active:
-            should_write = True  # gate off: bookkeeping only, never blocks
+            # Gate off, but an action of a plan still runs at most once in every mode (issue #314).
+            auto_open = self._auto_open(target, canonical_arguments(args)) if claim is None else None
+            should_write = claim is not None or auto_open is not False
         else:
             should_write = claim is not None  # ask_first and Dev: strict
         before = len(self.store.writes)
@@ -324,6 +346,8 @@ class GateMachine(RuleBasedStateMachine):
         self._check_writes(before, [args] if should_write else [])
         if should_write and claim is not None and target is not None:
             self._consume(target, claim)
+        elif should_write and isinstance(auto_open, str):
+            self._consume(target, auto_open)
 
     # -- environment changes -------------------------------------------------------------
     @rule(mode=st.sampled_from(["look_only", "ask_first", "auto", "required", "bogus", ""]))
