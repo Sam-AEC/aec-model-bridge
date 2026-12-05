@@ -1,0 +1,2 @@
+- Panel hub: `/execute` answers 400 with a plain error for a malformed plan_id (for example `get_proof_bundle` without one) instead of 500.
+- Gate property test: the Auto-mode model now expects a direct call that repeats an already-run plan action to be refused (an action runs at most once in every mode, issue #314); the gate itself is unchanged.

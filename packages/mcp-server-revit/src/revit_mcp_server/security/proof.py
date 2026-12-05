@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from ..errors import InvalidArgument
 from .safe_paths import safe_child, snapshot_file
 from . import rollback_preview
 from .binding import validate_binding
@@ -31,13 +32,13 @@ _ID_RE = re.compile(r"[A-Za-z0-9_\-]{1,128}")
 
 def validate_plan_id(plan_id: Any) -> str:
     if not isinstance(plan_id, str) or not _ID_RE.fullmatch(plan_id):
-        raise ValueError("Invalid plan_id.")
+        raise InvalidArgument("Invalid plan_id.")
     return plan_id
 
 
 def proof_path(workspace_dir: Path, plan_id: str) -> Path:
     return safe_child(workspace_dir, plan_id, ".json", _ID_RE,
-                      lambda _reason: ValueError("Invalid plan_id."), subdir="proofs")
+                      lambda _reason: InvalidArgument("Invalid plan_id."), subdir="proofs")
 
 
 def _hashable_arguments(arguments: Any) -> Any:
