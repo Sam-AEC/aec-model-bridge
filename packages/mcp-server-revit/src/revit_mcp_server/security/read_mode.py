@@ -39,8 +39,10 @@ FORBIDDEN_IN_READ_MODE: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("exec", re.compile(r"\bexec(?:file)?\b")),
     ("__import__", re.compile(r"\b__import__\b")),
     # A read-mode script runs without approval, so it must not reach the file system, processes or the network.
-    ("os_modules", re.compile(r"\b(?:import|from)\s+(?:os|subprocess|shutil|socket|ctypes|urllib\w*|http|ftplib|smtplib|pickle|marshal|webbrowser|tempfile|glob|io)\b")),
-    ("System.IO", re.compile(r"\bSystem\s*\.\s*(?:IO|Net|Reflection)\b|\bProcess(?:StartInfo)?\s*[.(]")),
+    ("os_modules", re.compile(r"\b(?:import\s+(?:[\w.]+(?:\s+as\s+\w+)?\s*,\s*)*|from\s+)(?:os|subprocess|shutil|socket|ctypes|urllib\w*|http|ftplib|smtplib|pickle|marshal|webbrowser|tempfile|glob|io|nt|posix|importlib|builtins|__builtin__|_winapi|winreg|_winreg|msvcrt|pathlib|shelve|codecs)\b")),
+    ("from_System", re.compile(r"\bfrom\s+System\s+import\s[^\n]*\b(?:IO|Net|Reflection|Diagnostics)\b")),
+    ("sys_modules", re.compile(r"\bsys\s*\.\s*modules\b")),
+    ("System.IO", re.compile(r"\bSystem\s*\.\s*(?:IO|Net|Reflection)\b|\bSystem\s*\.\s*Diagnostics\s*\.\s*Process|\bSystem\s*\.\s*Diagnostics\s+import\s[^\n]*(?:\bProcess|\*)|\bProcess(?:StartInfo)?\s*[.(]")),
     ("open", re.compile(r"(?<![\w.])(?:open|file)\s*\(")),
 )
 

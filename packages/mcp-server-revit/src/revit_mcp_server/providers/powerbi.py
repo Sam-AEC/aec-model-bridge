@@ -3,6 +3,7 @@ from typing import Any, Dict, List
 
 from ..config import config, BridgeMode
 from ..bridge.client import BridgeClient
+from ..security.panel_token import bridge_token
 from ..security.workspace import WorkspaceMonitor
 from .base import AECProvider, ProviderTool
 
@@ -21,7 +22,7 @@ class PowerBIProvider(AECProvider):
         
         url = bridge_url or "http://127.0.0.1:3006"
         factory = bridge_factory or (lambda u, t=None: BridgeClient(u, token=t))
-        self._bridge = factory(url, None)
+        self._bridge = factory(url, bridge_token())
         self._init_tool_mapping()
 
     def get_identity(self) -> str:

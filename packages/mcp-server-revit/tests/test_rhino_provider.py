@@ -187,3 +187,44 @@ async def test_check_health_in_mock_mode_does_not_require_a_bridge(tmp_path):
     health = await provider.check_health()
     assert health["status"] == "healthy"
     assert health["mode"] == "mock"
+
+
+# --- per-user bridge token (security fix 2026-12-04) ---
+
+def test_rhino_bridge_token_comes_from_the_panel_token_file(tmp_path, monkeypatch):
+    token_file = tmp_path / "panel-hub.token"
+    token_file.write_text("C" * 43, encoding="ascii")
+    token_file.chmod(0o600)  # POSIX: the loader accepts owner-only files
+    monkeypatch.setenv("MCP_PANEL_TOKEN_FILE", str(token_file))
+    seen = {}
+
+    def factory(url, token=None):
+        seen["args"] = (url, token)
+        return FakeBridge(url, token)
+
+    RhinoProvider(workspace=WorkspaceMonitor([tmp_path]), mode=BridgeMode.mock, bridge_factory=factory)
+    assert seen["args"] == ("http://127.0.0.1:3004", "C" * 43)
+
+
+def test_rhino_missing_token_file_sends_no_token(tmp_path, monkeypatch):
+    monkeypatch.setenv("MCP_PANEL_TOKEN_FILE", str(tmp_path / "missing.token"))
+    seen = {}
+
+    def factory(url, token=None):
+        seen["token"] = token
+        return FakeBridge(url, token)
+
+    RhinoProvider(workspace=WorkspaceMonitor([tmp_path]), mode=BridgeMode.mock, bridge_factory=factory)
+    assert seen["token"] is None
+
+
+def test_rhino_default_client_sends_bearer_header(tmp_path, monkeypatch):
+    token_file = tmp_path / "panel-hub.token"
+    token_file.write_text("D" * 43, encoding="ascii")
+    token_file.chmod(0o600)  # POSIX: the loader accepts owner-only files
+    monkeypatch.setenv("MCP_PANEL_TOKEN_FILE", str(token_file))
+    provider = RhinoProvider(workspace=WorkspaceMonitor([tmp_path]), mode=BridgeMode.mock)
+    try:
+        assert provider._bridge._get_client().headers["Authorization"] == "Bearer " + "D" * 43
+    finally:
+        provider._bridge.close()
