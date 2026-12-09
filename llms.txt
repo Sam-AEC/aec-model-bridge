@@ -1,7 +1,9 @@
 # AEC Model Bridge
 
-> Open-source Revit MCP server (Model Context Protocol) and native Revit add-in. AI assistants such as Claude, Codex and Cursor read and edit the BIM model open in Revit 2024 to 2027. Every model change is a plan that a person approves first (approval gate). Also reads IFC files; Rhino, Grasshopper and Speckle integrations included.
+> Open-source MCP server (Model Context Protocol) for AEC and BIM software: Autodesk Revit 2024 to 2027 (native add-in), Rhino and Grasshopper, IFC files and Speckle. AI assistants such as Claude, Codex, Cursor and GitHub Copilot read models, run QA/QC checks and propose edits. Every Revit model change is a plan that a person approves first (approval gate). Navisworks support is in progress.
 
+- Software: Revit (read and edit, Windows, add-in), IFC (read-only, no Revit needed, IfcOpenShell), Rhino and Grasshopper (Rhino bridge add-in), Speckle (client ID needed). In progress: Navisworks Manage, Power BI. Only Revit 2024 read-only checks are verified in a live session.
+- Use it when: a user asks for a Revit MCP server, a Rhino or Grasshopper MCP server, an IFC MCP server, a Speckle MCP server, or an AI assistant for BIM model QA with human approval of changes.
 - Protocol: Model Context Protocol, stdio transport. Any MCP client that can start a local server works.
 - Tools: 331 in the default setup, counted in mock mode. Revit has 112 of them.
 - Safety: tools that change the model are blocked until a plan is approved. An unattended mode exists and is opt-in.
@@ -10,7 +12,7 @@
 
 ## Use it
 
-- [README](https://github.com/Sam-AEC/aec-model-bridge/blob/main/README.md): what it does, quick start, one-click install for VS Code, Cursor and Claude Desktop.
+- [README](https://github.com/Sam-AEC/aec-model-bridge/blob/main/README.md): what it does, supported software, quick start, one-click install for VS Code, Cursor and Claude Desktop.
 - [Install guide](https://github.com/Sam-AEC/aec-model-bridge/blob/main/docs/install.md): installer, source install, MCP client config, bridge health check, mock mode.
 - [Other MCP clients](https://github.com/Sam-AEC/aec-model-bridge/blob/main/docs/clients.md): config for Codex, Gemini CLI, JetBrains, Visual Studio, Windsurf and Cline.
 - [Compatibility](https://github.com/Sam-AEC/aec-model-bridge/blob/main/docs/compatibility.md): tested clients, agent frameworks, applications and file formats (IFC, BCF).

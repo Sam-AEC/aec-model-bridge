@@ -2,7 +2,7 @@
 # mkdocs build --strict. .github/workflows/docs.yml builds it on pull requests and
 # deploys it to GitHub Pages from main.
 site_name: AEC Model Bridge
-site_description: Revit MCP server with a native Revit add-in. AI clients read and edit BIM models through plans a person approves.
+site_description: MCP server for Revit, Rhino, Grasshopper, IFC and Speckle. AI clients read BIM models and edit them through plans a person approves.
 site_url: https://sam-aec.github.io/aec-model-bridge/
 repo_url: https://github.com/Sam-AEC/aec-model-bridge
 repo_name: Sam-AEC/aec-model-bridge

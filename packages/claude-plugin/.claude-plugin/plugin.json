@@ -9,5 +9,5 @@
   "homepage": "https://github.com/Sam-AEC/aec-model-bridge",
   "repository": "https://github.com/Sam-AEC/aec-model-bridge",
   "license": "GPL-3.0-or-later",
-  "keywords": ["revit", "bim", "aec", "mcp", "autodesk"]
+  "keywords": ["revit", "rhino", "grasshopper", "ifc", "speckle", "bim", "aec", "mcp", "autodesk"]
 }
