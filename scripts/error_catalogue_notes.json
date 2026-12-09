@@ -610,5 +610,9 @@
   "class/HttpConfigError": {
     "when": "MCP_REVIT_HTTP is on but the host is not loopback, the port is invalid, or MCP_REVIT_HTTP_TOKEN is missing or shorter than 16 characters. The server refuses to start.",
     "do": "Fix the MCP_REVIT_HTTP_* settings, or unset MCP_REVIT_HTTP to use stdio."
+  },
+  "class/InvalidArgument": {
+    "when": "An argument is malformed, for example a plan_id that is not an id. Nothing ran.",
+    "do": "Fix the argument and call again. Take plan ids from plan_actions or list_pending_plans."
   }
 }
