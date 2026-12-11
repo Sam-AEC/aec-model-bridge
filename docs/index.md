@@ -1,9 +1,10 @@
 # AEC Model Bridge
 
-AEC Model Bridge is an open-source Revit MCP server (Model Context Protocol) with a native Revit add-in. AI clients such as Claude, Codex and Cursor read and edit BIM models through plans that a person approves.
+AEC Model Bridge is an open-source MCP server (Model Context Protocol) for BIM software: Revit, Rhino and Grasshopper, IFC files and Speckle. AI clients such as Claude, Codex and Cursor read models and edit them through plans that a person approves. Navisworks support is in progress.
 
-- Mock mode runs the server without Revit, on any machine. It returns sample data.
-- Live use needs Windows, Revit 2024 to 2027 and the AEC Model Bridge add-in.
+- IFC review and mock mode run without Revit, on any machine. Mock mode returns sample data.
+- Live Revit use needs Windows, Revit 2024 to 2027 and the AEC Model Bridge add-in.
+- [Compatibility](compatibility.md) lists each application, file format and AI client with its status.
 - Every model change is a plan. A person approves it before it runs.
 
 ## Start here

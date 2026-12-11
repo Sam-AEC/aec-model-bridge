@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use AEC Model Bridge in your work, please cite it as below."
 title: "AEC Model Bridge"
-abstract: "An open-source Model Context Protocol server and native Revit add-in that lets AI assistants read and edit BIM models, with the user approving every change."
+abstract: "An open-source Model Context Protocol server for BIM software (Revit, Rhino and Grasshopper, IFC, Speckle) with a native Revit add-in. AI assistants read models and edit them through plans the user approves."
 type: software
 authors:
   - family-names: Mohammad
@@ -12,5 +12,9 @@ license: GPL-3.0-or-later
 keywords:
   - mcp
   - revit
+  - rhino
+  - grasshopper
+  - ifc
+  - speckle
   - bim
   - ai
