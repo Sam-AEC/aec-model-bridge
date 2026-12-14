@@ -1,15 +1,15 @@
 # AEC Model Bridge
 
-Revit MCP server: 300+ tools to read and edit BIM and IFC models, every change human-approved.
-Works with Claude, Codex and Cursor. Read-only tools inspect the model; model changes require an approved plan by default.
+One MCP server for BIM software: Revit, Rhino and Grasshopper, IFC files and Speckle. 300+ tools.
+Works with Claude, Codex, Cursor and other MCP clients. Read-only tools inspect the model; model changes require an approved plan by default.
 
 [Get started](https://github.com/Sam-AEC/aec-model-bridge#quick-start) |
 [Example workflows](https://github.com/Sam-AEC/aec-model-bridge#example-workflows) |
 [Tool reference](https://github.com/Sam-AEC/aec-model-bridge/blob/main/docs/tools-generated.md)
 
 Live Revit automation requires Windows, Revit 2024–2027 and the native Revit
-add-in. The server also includes IFC inspection, Rhino and Grasshopper, and
-Speckle providers. Navisworks integration is in progress. See the
+add-in. IFC inspection runs without Revit. Rhino and Grasshopper need the Rhino
+bridge add-in, and Speckle needs a client ID. Navisworks integration is in progress. See the
 [installation guide](https://github.com/Sam-AEC/aec-model-bridge/blob/main/docs/install.md).
 
 ## Run the server

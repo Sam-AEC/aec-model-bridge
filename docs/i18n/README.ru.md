@@ -6,75 +6,68 @@
 
 > Этот перевод выполнен с помощью ИИ. Основным источником остаётся английский [README](../../README.md); исправления приветствуются через pull request (см. [CONTRIBUTING.md](../../.github/CONTRIBUTING.md)).
 
-**Задавайте ИИ вопросы об открытой модели Revit. По умолчанию инструменты записи заблокированы, пока вы не согласуете план.**
+# Один MCP-сервер для Revit, Rhino, IFC и Speckle
 
-MCP-сервер с открытым исходным кодом и нативный плагин для Revit 2024 – 2027. Работает с Claude, Codex и другими MCP-клиентами.
+**ИИ-ассистенты читают и проверяют ваши BIM-модели. По умолчанию в модели Revit ничего не меняется, пока вы не согласуете план.**
+
+MCP-сервер с открытым исходным кодом для AEC и BIM · Revit 2024 – 2027 · Rhino и Grasshopper · IFC · Speckle · 331 инструмент · Claude, Codex, Cursor, Copilot и другие MCP-клиенты
 
 [![CI](https://img.shields.io/github/actions/workflow/status/Sam-AEC/aec-model-bridge/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Sam-AEC/aec-model-bridge/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Sam-AEC/aec-model-bridge?style=flat-square&color=0F766E)](https://github.com/Sam-AEC/aec-model-bridge/releases/latest)
-[![Revit](https://img.shields.io/badge/Revit-2024--2027-0696D7?style=flat-square)](#поддерживаемые-версии-revit)
+[![Coverage floor](https://img.shields.io/badge/coverage_floor-80%25-0F766E?style=flat-square)](../../packages/mcp-server-revit/pyproject.toml)
+[![Revit](https://img.shields.io/badge/Revit-2024--2027-0696D7?style=flat-square)](#поддерживаемое-по)
 [![License](https://img.shields.io/badge/license-GPL--3.0%20%2B%20commercial-2563EB?style=flat-square)](../../LICENSING.md)
 [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/Sam-AEC/aec-model-bridge?style=flat-square&label=OpenSSF%20Scorecard)](https://scorecard.dev/viewer/?uri=github.com/Sam-AEC/aec-model-bridge)
 
-[Начало работы](#быстрый-старт) | [Примеры рабочих процессов](#примеры-рабочих-процессов) | [Инструменты](../tools-generated.md) | [Документация](#документация) | [Скачать](https://github.com/Sam-AEC/aec-model-bridge/releases/latest)
+[Поддерживаемое ПО](#поддерживаемое-по) | [Начало работы](#быстрый-старт) | [Примеры рабочих процессов](#примеры-рабочих-процессов) | [Инструменты](../tools-generated.md) | [Вопросы и ответы](#вопросы-и-ответы) | [Скачать](https://github.com/Sam-AEC/aec-model-bridge/releases/latest)
+
+<a href="../images/readme/revit-tower.mp4"><img src="../images/readme/revit-tower.gif" alt="30-этажная закрученная стеклянная башня строится этаж за этажом в Revit 2026 рядом с учебным проектом Snowdon Towers, затем камера облетает её." width="420"></a>
+
+<sub>Режим Dev, Revit 2026.5: 30 этажей с перекрытиями, ядром, колоннами и витражным остеклением размещены через <code>revit_execute_python</code>. Каждый кадр отрисован в Revit. [Смотреть MP4](../images/readme/revit-tower.mp4).</sub>
+
+<a href="../images/readme/revit-live.mp4"><img src="../images/readme/revit-live.gif" alt="Работающий Revit 2026: человек согласует на панели план из двух действий, Revit записывает оба значения, и одно нажатие Ctrl+Z отменяет план." width="800"></a>
+
+<sub>Запись экрана Revit 2026.5 с учебным проектом Autodesk Snowdon Towers; из обработки только склейки. [Смотреть MP4](../images/readme/revit-live.mp4).</sub>
 
 </div>
 
-<p align="center">
-  <img src="../images/readme/revit-villa-panel.png" alt="Модель виллы в Revit рядом с панелью AEC Model Bridge с включённым режимом Dev." width="900">
-</p>
+AEC Model Bridge — это MCP-сервер (Model Context Protocol) с открытым исходным кодом для программ, применяемых в архитектуре, проектировании и строительстве. Один локальный сервер даёт Claude, Codex, Cursor, GitHub Copilot и другим MCP-клиентам инструменты для Autodesk Revit, Rhino и Grasshopper, IFC-файлов и Speckle. Поддержка Navisworks в разработке.
 
-AEC Model Bridge — это MCP-сервер для Revit с открытым исходным кодом: он позволяет Claude, Codex, Cursor и другим ИИ-ассистентам читать и редактировать открытую модель Revit, причём каждое изменение сначала согласуете вы. Он объединяет MCP-сервер на Python и нативный плагин для Revit: инструменты только для чтения сразу изучают модель, а изменения модели по умолчанию требуют согласованного плана. [Как устроено согласование](#как-работает-согласование).
+- **Чтение выполняется сразу.** Предупреждения, элементы, параметры, листы, виды, структура и свойства IFC.
+- **Запись ждёт вас.** Ассистент составляет план через `plan_actions`. Вы просматриваете его на панели Revit. `execute_plan` применяет план только после вашего согласования.
+- **Каждый выполненный план оставляет файл подтверждения.** На его основе можно составить план отката, который вы согласуете так же.
+- **Под рукой нет Revit?** Проверка IFC и режим mock работают без него. [Попробуйте за 60 секунд](#быстрый-старт).
 
-<p align="center">
-  <img src="../images/readme/works-with.svg" alt="Работает с: для Claude Desktop, VS Code с GitHub Copilot, Cursor и Codex есть описанная настройка. Другие MCP-клиенты, такие как Claude Code, Windsurf, Cline, Continue, Zed и Gemini CLI, тоже должны работать. Приложения: Revit 2024–2027, Rhino, Grasshopper, Navisworks (в разработке). Данные: IFC, Speckle, Excel, SQLite. Протокол: MCP через stdio со шлюзом согласования." width="900">
-</p>
+Проект предназначен для BIM-координаторов, BIM-менеджеров и специалистов по вычислительному проектированию, которым нужно, чтобы ассистент проверял качество модели и готовил исправления, а каждое изменение согласовывал человек. Писать скрипты не нужно.
 
-Настройка описана для Claude Desktop, VS Code с GitHub Copilot, Cursor и Codex. Это стандартный MCP-сервер со stdio, поэтому другие клиенты, такие как Claude Code, Windsurf, Cline, Continue, Zed и Gemini CLI, тоже должны работать. В разделе [совместимость](../compatibility.md) указано, что описано, а что не проверялось.
+## Поддерживаемое ПО
 
-В тот же сервер входят проверка IFC, автоматизация Rhino и Grasshopper и интеграция со Speckle. В разделе [Статус интеграций](#другие-интеграции) указано, какие провайдеры уже доступны, а какие ещё в разработке.
-
-## История звёзд
-
-<a href="https://www.star-history.com/?repos=sam-aec%2Faec-model-bridge&type=date&legend=top-right">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=sam-aec/aec-model-bridge&type=date&theme=dark&legend=bottom-right" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=sam-aec/aec-model-bridge&type=date&legend=bottom-right" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=sam-aec/aec-model-bridge&type=date&legend=bottom-right" />
- </picture>
-</a>
-
-## Примеры рабочих процессов
-
-Для BIM-координаторов: проверить качество модели, просмотреть затронутые элементы, согласовать исправление параметров, затем проверить результат и выгрузить отчёт. В примерах используются инструменты из [текущего каталога](../tools-generated.md).
-
-| Процесс | Пример запроса | Используемые инструменты |
+| Программа | Что может делать ассистент | Статус |
 | --- | --- | --- |
-| Проверка модели | "Покажи активный документ, перечисли предупреждения и найди затронутые элементы." | `revit_get_document_info`, `revit_get_warnings`, `revit_get_elements_by_type` |
-| Обновление параметров | "Найди стены на уровне Level 02, покажи значения Comments и предложи пакетное обновление." | `revit_get_elements_by_type`, `revit_get_element_parameters`, `revit_batch_set_parameters` |
-| Выпуск чертежей | "Подготовь список листов из этого CSV, затем предложи создать листы и разместить виды." | `revit_batch_create_sheets_from_csv`, `revit_place_viewport_on_sheet` |
-| Проверка IFC | "Покажи этажи этого IFC-файла, изучи свойства стен и сообщи о проблемах проверки схемы." | `ifc_get_spatial_structure`, `ifc_get_properties`, `ifc_validate` |
+| Autodesk Revit 2024–2027 | Читать открытую модель. Править элементы, параметры, виды, листы и спецификации через согласованные планы. | Доступно. Нативный плагин на C#, Windows. |
+| IFC-файлы (IfcOpenShell) | Читать структуру и свойства, запрашивать элементы, проверять схему. | Доступно. Работает без Revit. Только чтение. |
+| Rhino и Grasshopper | Геометрия, слои, материалы, булевы операции. | Доступно. Нужен плагин-мост для Rhino на `localhost:3004`. |
+| Speckle | Проекты, модели, версии, отправка и получение. | Доступно. Нужен идентификатор клиента Speckle. |
+| Navisworks Manage | Дерево модели, точки обзора, проверка коллизий. | В разработке. Инструменты зарегистрированы; плагин не завершён. |
+| Power BI | Дашборды по выгруженным данным QA. | В разработке. Провайдер не зарегистрирован в хабе. |
+| Excel и SQLite | Отчёты и выгрузки в файлы `.xlsx` и `.db`. | Доступно в виде экспорта. |
 
-Для первого запуска в Revit попробуйте:
+ИИ-клиенты: настройка описана для Claude Desktop, VS Code с GitHub Copilot, Cursor и Codex. Другие MCP-клиенты, которые запускают локальный stdio-сервер, должны работать ([совместимость](../compatibility.md)). Названия и логотипы продуктов принадлежат их владельцам.
 
-```text
-Read the active model's warnings. Group them by description and show the
-affected element IDs. Then suggest which issues to investigate first.
-```
+<a id="status-and-limits"></a>
+**Статус и ограничения.** Это предварительный выпуск. Сначала попробуйте его на копии проекта: согласование плана изменяет открытую модель.
 
-Затем попробуйте исправить параметр, подставив уровень и значение из вашего проекта:
-
-```text
-Find walls on Level 02 and show their current Comments values. Propose setting
-Comments to "Coordination reviewed" for the elements I choose. After I approve
-the plan in Revit, apply it and read the values back to confirm the result.
-```
-
-Для правок ассистент составляет план через `plan_actions`; вы просматриваете его на панели Revit, и только потом `execute_plan` его применяет. Проверка IFC работает без Revit.
-
-Модули QA/QC и отчётов на основе снимков (snapshot) требуют совместимого сохранённого снимка. Сейчас передача снимка из Revit в модуль требует, чтобы совпадали имя файла и рабочая папка; если не указать `snapshot_id`, могут вернуться сгенерированные демонстрационные данные. Для проверки открытой модели используйте прямые инструменты Revit, описанные выше.
+- Проверено в работающем Revit: ограниченные проверки только на чтение в Revit 2024 ([отчёт](../revit-addin-live-validation-2026-10-14.md)).
+- Не проверено в работающем Revit: запись, откат, восстановление, Revit 2025–2027, Rhino и Navisworks. CI компилирует плагин для всех четырёх версий Revit, но не запускает Revit. См. [чек-лист релиза](../release-checklist.md).
+- Эта страница соответствует ветке разработки. Последний релиз может отличаться.
 
 ## Быстрый старт
+
+**За 60 секунд, без Revit (режим mock)**
+
+1. Установите [uv](https://docs.astral.sh/uv/getting-started/installation/).
+2. Добавьте сервер в свой клиент с помощью JSON из раздела «Ручная настройка» и задайте `"MCP_REVIT_MODE": "mock"`. Кнопки установки в один клик ниже используют режим `bridge`, которому нужен Revit.
+3. Перезапустите клиент и попросите его перечислить инструменты, а затем прочитать активный документ. Режим mock возвращает сгенерированные демонстрационные данные и никогда не возвращает вашу модель.
 
 **Установка в один клик**
 
@@ -82,11 +75,11 @@ the plan in Revit, apply it and read the values back to confirm the result.
 [![Install in Cursor](https://img.shields.io/badge/Install_in-Cursor-111111?style=for-the-badge)](https://cursor.com/en/install-mcp?name=aec-model-bridge&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyItLWZyb20iLCJnaXQraHR0cHM6Ly9naXRodWIuY29tL1NhbS1BRUMvYWVjLW1vZGVsLWJyaWRnZSNzdWJkaXJlY3Rvcnk9cGFja2FnZXMvbWNwLXNlcnZlci1yZXZpdCIsImFlYy1tb2RlbC1icmlkZ2UiXSwiZW52Ijp7Ik1DUF9SRVZJVF9NT0RFIjoiYnJpZGdlIn19)
 [![Claude Desktop bundle](https://img.shields.io/badge/Claude_Desktop-.mcpb_bundle-D97757?style=for-the-badge)](https://github.com/Sam-AEC/aec-model-bridge/releases/latest)
 
-Кнопкам нужен только [uv](https://docs.astral.sh/uv/getting-started/installation/), другая настройка не требуется: сервер использует `~/Documents/AEC Model Bridge` как рабочую папку, если вы не задали свою. Для Claude Desktop скачайте файл `.mcpb` из последнего релиза и откройте его. Для работы в запущенном Revit по-прежнему нужны Revit и [плагин](#установка-плагина-revit); режиму mock ничего не нужно.
+Кнопкам нужен только uv. Для Claude Desktop откройте файл `.mcpb` из последнего релиза. Рабочая папка — `~/Documents/AEC Model Bridge`, если вы не задали свою.
 
 **Ручная настройка**
 
-Для автоматизации запущенного Revit нужны Windows, лицензионный Revit 2024–2027, Python 3.11 или новее, [uv](https://docs.astral.sh/uv/getting-started/installation/) и плагин Revit ([шаги установки](#установка-плагина-revit)). Затем добавьте это в `claude_desktop_config.json` (Codex, Cursor и VS Code используют те же значения; две переменные с каталогами необязательны, по умолчанию берётся рабочая папка, указанная выше):
+Добавьте это в `claude_desktop_config.json`. Codex, Cursor, VS Code и другие MCP-клиенты используют те же значения в собственном формате ([конфигурации клиентов](../clients.md)). Две переменные с каталогами необязательны.
 
 ```json
 {
@@ -108,277 +101,148 @@ the plan in Revit, apply it and read the values back to confirm the result.
 }
 ```
 
-Хотите сначала посмотреть инструменты без Revit? Задайте `"MCP_REVIT_MODE": "mock"`. Сервер запустится где угодно, покажет все инструменты со схемами и будет возвращать готовые ответы, не трогая модель. `Dockerfile` для такого же режима mock лежит в корне репозитория (`docker build -t aec-model-bridge .`, затем `docker run -i --rm aec-model-bridge`).
+**Работающий Revit**
 
-Используете VS Code? [Исходный код расширения и шаги локальной установки](../../packages/vscode-extension/README.md) регистрируют MCP-сервер и показывают состояние подключения к Revit. В Marketplace расширение не опубликовано.
+Для работы с запущенным Revit нужны Windows, лицензионный Revit 2024–2027 и плагин. Скачайте `AECModelBridge-Setup-<version>.exe` из [последнего релиза](https://github.com/Sam-AEC/aec-model-bridge/releases/latest), запустите его, выберите свои версии Revit и перезапустите Revit. Установщик ставит плагин и встроенный Python-сервер и может настроить Claude Desktop и VS Code. После этого в Revit появляется вкладка ленты `AEC Bridge` с панелью согласования.
+
+В [руководстве по установке](../install.md) описаны сборка из исходного кода, пакеты для отдельных версий Revit, привязка к одной версии Revit через `MCP_REVIT_HOST_VERSION`, проверка состояния моста и устранение неполадок.
+
+## Примеры рабочих процессов
+
+| Процесс | Пример запроса | Используемые инструменты |
+| --- | --- | --- |
+| Проверка модели | "Перечисли предупреждения активного документа и найди затронутые элементы." | `revit_get_document_info`, `revit_get_warnings`, `revit_get_elements_by_type` |
+| Обновление параметров | "Найди стены на уровне Level 02 и предложи пакетное обновление Comments." | `revit_get_elements_by_type`, `revit_get_element_parameters`, `revit_batch_set_parameters` |
+| Выпуск чертежей | "Создай листы из этого CSV и размести виды." | `revit_batch_create_sheets_from_csv`, `revit_place_viewport_on_sheet` |
+| Проверка IFC | "Покажи этажи этого IFC-файла и сообщи о проблемах проверки схемы." | `ifc_get_spatial_structure`, `ifc_get_properties`, `ifc_validate` |
+
+Первый запрос для Revit, а затем исправление параметра, которое проходит через согласование:
+
+```text
+Read the active model's warnings. Group them by description and show the
+affected element IDs. Then suggest which issues to investigate first.
+```
+
+Затем попробуйте исправить параметр, подставив уровень и значение из вашего проекта:
+
+```text
+Find walls on Level 02 and show their current Comments values. Propose setting
+Comments to "Coordination reviewed" for the elements I choose. After I approve
+the plan in Revit, apply it and read the values back to confirm the result.
+```
+
+Другие примеры есть в [библиотеке запросов](../prompts/README.md). Модулям QA/QC и отчётов на основе снимков (snapshot) нужен сохранённый снимок: всегда передавайте `snapshot_id`.
 
 ### Инструменты вкратце
 
 | Область | Инструменты | Что делают |
 | --- | --- | --- |
-| Revit | 112 | Чтение модели, создание и правка элементов, параметров, видов, листов, спецификаций, экспорт, совместная работа |
-| Согласование | 6 | Планирование, проверка, согласование, выполнение и откат изменений модели |
+| Revit | 112 | Чтение модели, правка элементов, параметров, видов, листов, спецификаций, экспорт, совместная работа |
+| Согласование | 6 | Планирование, проверка, согласование, выполнение и откат изменений; показ политики рабочей папки |
 | Модули | 130 | Анализ снимков, таблицы параметров, проверки QA/QC, рецепты, отчёты, выборки |
 | Rhino и Grasshopper | 19 | Геометрия, слои, материалы, булевы операции |
 | Speckle | 17 | Проекты, модели, версии, отправка и получение |
 | Navisworks | 15 | Дерево модели, точки обзора, проверка коллизий (в разработке) |
-| IFC | 7 | Чтение IFC-файлов без Revit: структура, свойства, проверка |
-| Граф, снимки, экспорт, задания | 25 | Аудит семантического графа, сравнение снимков, экспорт в SQLite, фоновые задания |
+| IFC | 7 | Чтение IFC-файлов без Revit |
+| Граф, снимки, экспорт, задания | 25 | Аудит графа, сравнение снимков, экспорт в SQLite, фоновые задания |
 
-В конфигурации по умолчанию доступно 331 инструментов (подсчитано на текущем сервере в режиме mock). Инструменты Autodesk Data появляются, когда настроены учётные данные APS. В [справочнике инструментов](../tools-generated.md) перечислены все инструменты. У каждого инструмента есть аннотации MCP (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), по которым клиенты отличают чтение от записи.
+В конфигурации по умолчанию доступен 331 инструмент (подсчитано на текущем сервере в режиме mock). Все инструменты перечислены в [справочнике инструментов](../tools-generated.md). У каждого инструмента есть MCP-аннотации (`readOnlyHint`, `destructiveHint`), поэтому клиенты отличают чтение от записи.
 
-### Расширенная автоматизация Revit
-
-Помимо запросов к модели и обновления параметров, инструменты Revit создают строительные элементы, виды, листы, спецификации, марки и размеры, а также экспортируют файлы IFC, DWG, изображения и Navisworks. Поддерживаемые операции и входные данные описаны в [справочнике инструментов](../tools-generated.md).
-
-Для задач, которых нет в каталоге, `revit_invoke_method`, `revit_reflect_get` и `revit_reflect_set` работают с открытыми членами Revit API, а `revit_execute_python` запускает IronPython внутри Revit. У этих инструментов те же права, что и у процесса Revit. Используйте их только с MCP-клиентами и промптами, которым доверяете.
+Для всего, чего нет в каталоге, `revit_invoke_method` и `revit_execute_python` обращаются к публичному API Revit с правами процесса Revit. Используйте их только с клиентами и запросами, которым доверяете.
 
 ## Как это работает
 
-MCP-клиент обращается к одному Python-хабу. Хаб передаёт каждый вызов провайдеру, которому принадлежит инструмент. Провайдеры для настольных приложений общаются по localhost с небольшим плагином внутри этого приложения.
+MCP-клиент общается с одним хабом на Python, а хаб направляет каждый вызов провайдеру, которому принадлежит инструмент. Провайдеры настольных приложений общаются через localhost с плагином внутри приложения.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../images/architecture-dark.png">
-    <img src="../images/architecture-light.png" alt="Архитектура AEC Model Bridge: MCP-клиент, например Claude или Codex, обращается к Python-хабу MCP, который направляет вызовы инструментов провайдерам Revit, Rhino, Navisworks, IFC и Speckle. Провайдеры Revit и Rhino общаются с плагинами по HTTP через localhost, провайдер IFC читает файлы IFC с помощью IfcOpenShell, а Navisworks пока в разработке." width="900">
+    <img src="../images/architecture-light.png" alt="Архитектура: MCP-клиент обращается к хабу на Python, который направляет вызовы провайдерам Revit, Rhino, Navisworks, IFC и Speckle." width="900">
   </picture>
 </p>
-
-<sub>Исходник диаграммы: [architecture.mmd](../diagrams/architecture.mmd). Пересоздать изображения можно командой `python scripts/render_diagrams.py`.</sub>
-
-Бирюзовые блоки работают уже сейчас. Янтарные блоки с пунктиром ещё в разработке. Индиго обозначает данные и внешние сервисы.
 
 ### Как работает согласование
 
-Хаб останавливает любой вызов инструмента, меняющий модель, если с ним не передан согласованный план. Режим по умолчанию — `required`. ИИ предлагает план, вы просматриваете его на боковой панели Revit, а плагин выполняет его в основном потоке Revit, действия с параметрами и правки модели выполняются каждое в своей именованной транзакции; сохранение, синхронизация и скрипты — нет, поэтому Ctrl+Z их не охватывает.
-
-Панель показывает обзор плана через "Show the review to enable Approve"; перед одобрением его нужно открыть. Некорректный, неподдерживаемый или слишком большой обзор блокирует одобрение; `aec-model-bridge-approve show <plan_id>` показывает план целиком. Это поведение проверено автоматическими тестами; одобрение в WebView2 ещё требует живой проверки. [Отчёт о проверке](../revit-addin-live-validation-2026-10-14.md) фиксирует только ограниченные проверки чтения в Revit 2024, но не подтверждает запись, откат, восстановление или другие годовые версии Revit.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Sam-AEC/aec-model-bridge/main/docs/images/readme/readme-workflow-dark.png">
-    <img src="https://raw.githubusercontent.com/Sam-AEC/aec-model-bridge/main/docs/images/readme/readme-workflow-light.png" alt="Проверить, предложить, согласовать, сверить. Четыре шага: проверка находит пустое значение Mark, предложение составляет изменение, согласование — решение человека, сверка считывает значение обратно. Значения приведены для примера." width="900">
-  </picture>
-</p>
+- **Два режима, которыми вы будете пользоваться.** `look_only` разрешает ассистенту читать и отклоняет любой инструмент, изменяющий модель. `ask_first` (режим по умолчанию, также записывается как `required`) разрешает ему составлять изменения, но ничего не выполняется, пока человек не согласует. `auto` отключает проверку и предназначен только для контролируемых конвейеров (`MCP_REVIT_APPROVAL_MODE=auto`).
+- **Согласует только человек.** Согласование, отклонение и откат планов ИИ-клиентам не предлагаются. Согласуйте план на панели Revit или командой `aec-model-bridge-approve`.
+- **Ничто не применяется само.** Изменение выполняется один раз и только если оно совпадает с согласованным действием согласованного плана.
+- **Отмена и откат.** Действия с параметрами и правки модели выполняются в именованных транзакциях Revit, поэтому Ctrl+Z их отменяет. На сохранение, синхронизацию, скрипты и вывод файлов это не распространяется. Ассистент может составить план отката через `plan_revert` на основе подтверждения выполненного плана. Ни один способ отмены или отката не проверен в реальном сеансе Revit (UNVERIFIED).
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../images/approval-flow-dark.png">
-    <img src="../images/approval-flow-light.png" alt="Схема согласования: ИИ-ассистент составляет план через plan_actions, боковая панель показывает предлагаемые изменения (количество, область, значения до и после), а человек согласует их в панели или через CLI aec-model-bridge-approve, но никогда через MCP. Хаб проверяет, что план совпадает с согласованным инструментом и аргументами, и только один раз. Затем Revit выполняет каждое действие в отдельной транзакции, поэтому Ctrl+Z отменяет одно действие за нажатие. Если вы отклонили план или не согласовали его, вызов блокируется, а модель остаётся нетронутой." width="900">
+    <img src="../images/approval-flow-light.png" alt="Схема согласования: ассистент составляет план, человек согласует его на панели или в командной строке, и хаб выполняет только согласованные действия." width="900">
   </picture>
 </p>
 
-<sub>Исходник диаграммы: [approval-flow.mmd](../diagrams/approval-flow.mmd). Пересоздать изображения можно командой `python scripts/render_diagrams.py`.</sub>
-
-Если план оказался ошибочным, отмените его сочетанием Ctrl+Z в Revit. Каждая запись параметра — отдельная именованная транзакция, поэтому для одного плана может потребоваться несколько нажатий. План, который только записывает параметры, перемещает или поворачивает элементы, выполняется одним пакетом, если надстройка это поддерживает, и тогда одно нажатие Ctrl+Z отменяет весь план (UNVERIFIED в реальном Revit). Второй путь — план отката: ассистент составляет его командой `plan_revert` по подтверждению выполненного плана, а вы утверждаете его как любой другой план. `rollback_plan` предназначен только для людей и не является ни кнопкой, ни командой, поэтому не рассчитывайте на него. Ни один из этих путей пока не проверен в реальном сеансе Revit (UNVERIFIED). Операции, которые нельзя отменить, например запись файлов, не отменяются ни одним из них и пока не требуют повторного подтверждения (запланировано). Список Plans на панели показывает только ожидающие планы; `aec-model-bridge-approve show <plan_id>` работает для плана в любом состоянии, а пакеты `proofs/` существуют только для планов, которые были выполнены (или предприняты попытки выполнения). Жизненный цикл описан в [ADR 0008](../adr/0008-approval-gate-lifecycle.md).
-
-Для конвейеров без участия человека можно задать `MCP_REVIT_APPROVAL_MODE=auto`. Это отключает проверку человеком, поэтому используйте режим только в контролируемой среде.
-
-## Поддерживаемые версии Revit
-
-| Версия Revit | Целевая платформа плагина | Средства сборки |
-|---|---|---|
-| 2024 | .NET Framework 4.8 | .NET 8 SDK и пакет разработчика .NET Framework 4.8 |
-| 2025 | .NET 8 for Windows | .NET 8 SDK |
-| 2026 | .NET 8 for Windows | .NET 8 SDK |
-| 2027 | .NET 10 for Windows | .NET 10 SDK |
-
-Также нужны Windows 10 или 11, Python 3.11 или новее и лицензионная установка нужной версии Revit. Режим mock запускает сервер без Revit, что удобно для разработки и тестов.
-
-### Другие интеграции
-
-| Интеграция | Статус |
-|---|---|
-| Revit | Доступно. Нативный плагин на C#. |
-| IFC (IfcOpenShell) | Доступно. Читает IFC-файлы без запущенного Revit. |
-| Rhino и Grasshopper | Доступно. Подключается к плагину Rhino на `localhost:3004`. |
-| Speckle | Доступно. Нужен идентификатор клиента Speckle в вашей среде. |
-| Navisworks Manage | В разработке. Провайдер и его инструменты зарегистрированы. Плагин для Navisworks не завершён. |
-| Power BI | В разработке. Провайдер и инструмент есть, но не зарегистрированы в хабе. |
-| Excel, Parquet и DuckDB | Запланировано. |
-
-Названия продуктов и логотипы принадлежат их владельцам. Баннер использует их только для того, чтобы показать, с чем работает этот проект.
-
-## Установка плагина Revit
-
-**Проще всего (Windows):** скачайте `AECModelBridge-Setup-<version>.exe` из [последнего релиза](https://github.com/Sam-AEC/aec-model-bridge/releases/latest), запустите его двойным щелчком, выберите версии Revit и перезапустите Revit. Он установит плагин, входящий в комплект сервер Python и, если отметить галочку, настройки Claude Desktop и VS Code с резервной копией текущих настроек. Удалить программу можно в параметрах Windows. Шаги ниже нужны для сборки из исходников.
-
-Устанавливаются две части: MCP-сервер на Python и плагин Revit. Для работы с запущенным Revit нужны обе.
-
-### 1. Установка MCP-сервера
-
-```powershell
-git clone https://github.com/Sam-AEC/aec-model-bridge.git
-cd aec-model-bridge
-
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -e packages/mcp-server-revit
-```
-
-### 2. Установка плагина Revit
-
-Укажите версию, соответствующую вашей установке Revit. Если Windows блокирует скачанные скрипты, щёлкните каждый файл `.ps1` правой кнопкой, откройте «Свойства» и перед запуском выберите «Разблокировать».
-
-```powershell
-$RevitVersion = Read-Host "Revit year (2024, 2025, 2026, or 2027)"
-
-.\scripts\package.ps1 -RevitVersion $RevitVersion
-.\scripts\install.ps1 -RevitVersion $RevitVersion
-```
-
-Установщик помещает бинарные файлы для каждой версии в:
-
-```text
-C:\ProgramData\AECModelBridge\bin\<year>
-```
-
-Манифест плагина устанавливается для текущего пользователя в:
-
-```text
-%APPDATA%\Autodesk\Revit\Addins\<year>
-```
-
-Добавьте `-AllUsers` к `install.ps1`, чтобы вместо этого установить манифест в `C:\ProgramData\Autodesk\Revit\Addins\<year>`.
-
-Чтобы подготовить бинарные файлы сразу для всех поддерживаемых версий:
-
-```powershell
-.\scripts\package.ps1 -RevitVersion All
-```
-
-В каждом [релизе на GitHub](https://github.com/Sam-AEC/aec-model-bridge/releases/latest) есть готовый пакет для каждого года Revit, например `aec-model-bridge-revit-2026-<version>.zip`. Распакуйте его и выполните `.\install.ps1 -RevitVersion 2026` вместо сборки из исходников. Установщик Windows с запуском двойным щелчком собирается скриптом `scripts/build-installer.ps1` с помощью Inno Setup. Полное руководство с разбором неполадок — в [docs/install.md](../install.md).
-
-## Подключение Claude Desktop к Revit
-
-Добавьте сервер в конфигурацию MCP-клиента. В Claude Desktop это раздел `mcpServers` файла `claude_desktop_config.json`. Codex, Cursor, VS Code и другие MCP-клиенты используют те же значения `command`, `args` и `env` в своём формате конфигурации.
-
-Используйте исполняемый файл Python из вашего виртуального окружения и выберите рабочую папку, к которой серверу разрешён доступ:
-
-```json
-{
-  "mcpServers": {
-    "aec-model-bridge": {
-      "command": "C:\\path\\to\\aec-model-bridge\\.venv\\Scripts\\python.exe",
-      "args": ["-m", "revit_mcp_server.mcp_server"],
-      "env": {
-        "MCP_REVIT_MODE": "bridge",
-        "MCP_REVIT_WORKSPACE_DIR": "C:\\RevitProjects",
-        "MCP_REVIT_ALLOWED_DIRECTORIES": "C:\\RevitProjects"
-      }
-    },
-    "aec-model-bridge-revit-2026": {
-      "command": "C:\\path\\to\\aec-model-bridge\\.venv\\Scripts\\python.exe",
-      "args": ["-m", "revit_mcp_server.mcp_server"],
-      "env": {
-        "MCP_REVIT_MODE": "bridge",
-        "MCP_REVIT_HOST_VERSION": "2026",
-        "MCP_REVIT_WORKSPACE_DIR": "C:\\RevitProjects",
-        "MCP_REVIT_ALLOWED_DIRECTORIES": "C:\\RevitProjects"
-      }
-    }
-  }
-}
-```
-
-Если не указывать `MCP_REVIT_HOST_VERSION`, будет выбран самый новый из открытых экземпляров Revit. Задайте год, например `2024` или `2026`, чтобы закрепить запись клиента за этой версией Revit. `MCP_REVIT_BRIDGE_URL` переопределяет адрес в сложных конфигурациях.
-
-Пользователи VS Code могут взять за основу [`.vscode/mcp.json`](../../.vscode/mcp.json). Пользователи Hermes Desktop могут взять [`docs/examples/hermes-desktop.json`](../examples/hermes-desktop.json), заменив путь-заполнитель к Python. Клиенты с поддержкой MCP Bundles могут установить файл `.mcpb` из [последнего релиза](https://github.com/Sam-AEC/aec-model-bridge/releases/latest). Плагин Revit по-прежнему обязателен, потому что сервер обращается к запущенному настольному приложению.
-
-### Проверка подключения
-
-Перезапустите Revit после установки плагина, откройте модель и выполните:
-
-```powershell
-$registry = Get-ChildItem "$env:LOCALAPPDATA\AECModelBridge\registry\revit-*.json" | Select-Object -First 1
-$switch = Get-Content $registry.FullName -Raw | ConvertFrom-Json
-Invoke-RestMethod "$($switch.endpoint)/health"
-```
-
-В ответе должны быть `healthy` и версия запущенного Revit. В Revit найдите вкладку ленты `AEC Bridge`. На панели Model Bridge есть Panel, Approve и Check model. На панели Connection один переключатель Connected/Disconnected; в его выдвижной панели есть Status, Config, Reports, Help и About.
+Подробнее: [жизненный цикл согласования](../adr/0008-approval-gate-lifecycle.md), [пакеты подтверждений и планы отката](../proof-and-revert.md) и [проверка плана на панели](../security.md#plan-review-in-the-panel).
 
 ## Безопасность
 
 - Мост Revit слушает только localhost.
-- Сервер читает и записывает данные только в папках из `MCP_REVIT_ALLOWED_DIRECTORIES`.
+- Сервер читает и записывает данные только внутри `MCP_REVIT_ALLOWED_DIRECTORIES`.
 - Инструментам, изменяющим модель, нужен согласованный план, если вы не отключили согласование.
+- При согласовании записываются канал (панель или командная строка) и ваша учётная запись операционной системы. Это не доказывает, кто именно печатает, поэтому не давайте ИИ-клиенту командную оболочку под учётной записью, с которой вы согласуете планы.
 - Вызовы инструментов записываются в журнал аудита, секреты скрываются.
 
-Подробности — в [docs/security.md](../security.md). О найденной уязвимости сообщайте по правилам из [SECURITY.md](../../.github/SECURITY.md).
+Подробнее: [docs/security.md](../security.md) и [конфиденциальность](../privacy.md). Чтобы сообщить об уязвимости, следуйте [SECURITY.md](../../.github/SECURITY.md).
 
 ## Вопросы и ответы
 
-### Что такое MCP-сервер для Revit?
+### Что такое AEC Model Bridge?
 
-Model Context Protocol (MCP) — открытый стандарт, позволяющий ИИ-ассистентам вызывать инструменты в другом ПО. MCP-сервер для Revit предоставляет операции Revit в виде инструментов. Ассистент выбирает инструменты, а плагин выполняет их внутри Revit.
+MCP-сервер с открытым исходным кодом для BIM-программ. Model Context Protocol (MCP) — открытый стандарт, который позволяет ИИ-ассистентам вызывать инструменты в других программах. Этот сервер публикует операции Revit, Rhino, IFC и Speckle как инструменты, а нативный плагин выполняет операции Revit внутри Revit.
+
+### Есть ли MCP-сервер для Rhino, Grasshopper, IFC, Speckle или Navisworks?
+
+Да, этот. Сервер, который управляет Revit, содержит также инструменты для Rhino и Grasshopper, средство чтения IFC и инструменты Speckle. Инструменты Navisworks зарегистрированы, но плагин для Navisworks не завершён. См. [поддерживаемое ПО](#поддерживаемое-по).
 
 ### С какими ИИ-ассистентами это работает?
 
-С любым MCP-клиентом, который умеет запускать локальный stdio-сервер. Мы документируем Claude Desktop, VS Code с GitHub Copilot, Cursor и Codex, а также клиенты, читающие стандартную конфигурацию `mcpServers`. Windsurf, Cline, Roo Code, Continue, Zed, Claude Code и Gemini CLI должны работать так же, но не проверялись. См. [совместимость](../compatibility.md). Чат на панели может также использовать ключ Anthropic API или консольные утилиты `claude` и `codex`, если они установлены. См. [ADR 0012](../adr/0012-native-agent-chat-backend.md).
+С любым MCP-клиентом, который может запустить локальный stdio-сервер. Настройка описана для Claude Desktop, VS Code с GitHub Copilot, Cursor и Codex. Windsurf, Cline, Roo Code, Continue, Zed, Claude Code и Gemini CLI должны работать, но не проверялись ([совместимость](../compatibility.md)).
 
 ### Может ли ИИ изменить мою модель без спроса?
 
-В режиме по умолчанию нет. Инструменты, меняющие модель, блокируются, пока план не согласован на панели Revit. Инструменты только для чтения работают без согласования. Если задать `MCP_REVIT_APPROVAL_MODE=auto`, согласование пропускается.
+В режиме по умолчанию нет. Инструменты, изменяющие модель, заблокированы, пока человек не согласует план. При `MCP_REVIT_APPROVAL_MODE=auto` согласование пропускается. См. [Как работает согласование](#как-работает-согласование).
 
 ### Отправляется ли моя модель в облако?
 
-Сервер и плагин работают на вашем компьютере, а мост слушает только localhost. Что увидит ИИ-ассистент, зависит от используемого клиента: результаты инструментов отправляются провайдеру модели этого клиента. Облачные провайдеры, такие как Speckle, работают только тогда, когда вы их настроили и вызвали их инструменты.
+Сервер, плагин и мост работают на вашем компьютере. Результаты инструментов передаются поставщику ИИ-модели, с которым работает ваш клиент. Облачные провайдеры, такие как Speckle, работают, только если вы их настроили.
 
-### Работает ли это с IFC-файлами без Revit?
+### Можно ли использовать без Revit?
 
-Да. Провайдер IFC читает файлы через IfcOpenShell. Он возвращает метаданные файла, пространственную структуру, свойства элементов и габаритные рамки, выполняет запросы по классу, GUID, имени или свойству и проверяет схему. Редактировать IFC-файлы он не умеет.
+Да, для IFC-файлов: провайдер IFC читает структуру и свойства, запрашивает элементы и проверяет схему. IFC-файлы он не редактирует. Режим mock тоже работает без Revit и возвращает демонстрационные данные. Для работы с запущенным Revit нужны Revit 2024–2027 и плагин.
 
-### Можно ли использовать без установленного Revit?
+### Можно ли запускать его рядом с MCP-сервером Revit от Autodesk?
 
-Сервер можно запускать в режиме mock для разработки и тестов. Для работы с открытой моделью нужны Revit 2024–2027 и плагин.
+Использование обоих серверов в одном клиенте UNVERIFIED. На [этой странице](../run-beside-autodesk-revit-mcp.md) перечислены префиксы имён инструментов и приведена конфигурация с двумя серверами.
 
-## Релизы и версии
+### Это бесплатно?
 
-AEC Model Bridge следует семантическому версионированию. Релизы помечаются тегами `vX.Y.Z` на GitHub, а номер версии хранится в файле `VERSION` в корне. Процесс выпуска описан в [docs/versioning.md](../versioning.md), изменения каждой версии — в [CHANGELOG.md](../../CHANGELOG.md).
-
-## Разработка
-
-```powershell
-# Python tests
-python -m pytest packages/mcp-server-revit/tests
-
-# Build one Revit version, for example 2026
-.\scripts\build-addin.ps1 -RevitVersion 2026 -Configuration Release
-
-# Build all supported versions
-.\scripts\package.ps1 -RevitVersion All
-```
-
-CI собирает Python-сервер и целевые сборки плагина для Revit 2024–2027. Перед созданием pull request прочитайте [CONTRIBUTING.md](../../.github/CONTRIBUTING.md).
+Да. Это проект с открытым исходным кодом под лицензией GPL-3.0-or-later с Revit Linking Exception. Доступна коммерческая лицензия ([лицензирование](../../LICENSING.md)). Revit, Navisworks и Rhino — отдельные продукты, лицензии на которые вы приобретаете сами.
 
 ## Документация
 
-- [Руководство по установке](../install.md)
-- [Справочник инструментов](../tools-generated.md)
-- [Архитектура](../adr/0001-multi-provider-architecture.md)
-- [Справочник по конфигурации](../configuration-reference.md)
-- [Безопасность](../security.md)
-- [Версионирование и релизы](../versioning.md)
-- [Участие в проекте](../../.github/CONTRIBUTING.md) и [Кодекс поведения](../../.github/CODE_OF_CONDUCT.md)
-
-## Built with
-
-AEC Model Bridge stands on open-source work. It is independent and is not affiliated with or endorsed by any project named here.
-
-- [Model Context Protocol](https://modelcontextprotocol.io) Python SDK (MIT) for the MCP server
-- [IfcOpenShell](https://ifcopenshell.org) (LGPL-3.0-or-later) for IFC files
-- [specklepy](https://github.com/specklesystems/specklepy) (Apache-2.0) for Speckle
-- [pydantic](https://docs.pydantic.dev), [httpx](https://www.python-httpx.org), [NetworkX](https://networkx.org), [openpyxl](https://openpyxl.readthedocs.io) and [PyYAML](https://pyyaml.org) (MIT or BSD)
-- [Anthropic Python SDK](https://github.com/anthropics/anthropic-sdk-python) (MIT) for the built-in agent chat
-- [Serilog](https://serilog.net), [IronPython](https://ironpython.net) and [Microsoft WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) in the Revit add-in
-- Autodesk Revit and Navisworks and McNeel Rhino are separate products that you license yourself. This project does not include their code.
-
-Licence texts and the full list of packages are in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md). Licences were read from package metadata; rows that could not be verified are marked as such.
+- [Руководство по установке](../install.md), [справочник по конфигурации](../configuration-reference.md) и [устранение неполадок](../troubleshooting.md)
+- [Справочник инструментов](../tools-generated.md) и [библиотека запросов](../prompts/README.md)
+- [Архитектура](../adr/0001-multi-provider-architecture.md) и [создание модулей](../module-authoring.md)
+- [Безопасность](../security.md) и [конфиденциальность](../privacy.md)
+- [Версионирование](../versioning.md), [журнал изменений](../../CHANGELOG.md) и [чек-лист релиза](../release-checklist.md)
+- [Участие в проекте](../../.github/CONTRIBUTING.md), [процесс разработки](../dev-workflow.md) и [Кодекс поведения](../../.github/CODE_OF_CONDUCT.md)
+- Для ИИ-агентов: [llms.txt](../../llms.txt) и [AGENTS.md](../../AGENTS.md)
 
 ## Проект и лицензия
 
-Поддерживает [A. Sam Mohammad](https://github.com/Sam-AEC).
+Проект построен на Python SDK для [Model Context Protocol](https://modelcontextprotocol.io), [IfcOpenShell](https://ifcopenshell.org), [specklepy](https://github.com/specklesystems/specklepy), [IronPython](https://ironpython.net) и других пакетах. Он не зависит от названных здесь проектов и производителей и не одобрен ни одним из них. Тексты лицензий и полный список пакетов: [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
+
+Спасибо [Yuhan Jiang](https://github.com/jyh100) за набор инструментов для Hermes Desktop ([#19](https://github.com/Sam-AEC/aec-model-bridge/pull/19)) и всем, кто указан на [странице участников](https://github.com/Sam-AEC/aec-model-bridge/graphs/contributors).
+
+Проект ведёт [A. Sam Mohammad](https://github.com/Sam-AEC).
 [LinkedIn](https://www.linkedin.com/in/a-sam-mohammad-92790416b) |
 [Issues](https://github.com/Sam-AEC/aec-model-bridge/issues)
 
-[GPL-3.0-or-later с исключением Revit Linking Exception или коммерческая лицензия](../../LICENSING.md).
+[GPL-3.0-or-later с Revit Linking Exception или коммерческая лицензия](../../LICENSING.md).
+
+<a href="https://www.star-history.com/?repos=sam-aec%2Faec-model-bridge&type=date&legend=top-right">
+  <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=sam-aec/aec-model-bridge&type=date&legend=bottom-right">
+</a>

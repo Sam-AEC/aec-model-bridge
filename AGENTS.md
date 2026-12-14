@@ -1,6 +1,6 @@
 # AEC Model Bridge: agent instructions
 
-Revit MCP server (Model Context Protocol) with a native Revit add-in. AI clients such as Claude, Codex and Cursor read and edit BIM models through plans that a person approves.
+MCP server (Model Context Protocol) for BIM software: Revit (native add-in), Rhino and Grasshopper, IFC and Speckle. AI clients such as Claude, Codex and Cursor read models and edit them through plans that a person approves.
 
 ## Layout
 - `packages/mcp-server-revit/`: Python MCP server (`revit_mcp_server`, Python 3.11+, `uv`). Most testable work is here.

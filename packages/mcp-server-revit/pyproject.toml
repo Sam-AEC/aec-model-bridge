@@ -1,7 +1,7 @@
 [project]
 name = "aec-model-bridge"
 version = "1.6.4"
-description = "Revit MCP server: 300+ tools to read and edit BIM and IFC models, every change human-approved."
+description = "MCP server for BIM: Revit, Rhino, Grasshopper, IFC, Speckle. 300+ tools, changes human-approved."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "GPL-3.0-or-later"
@@ -9,7 +9,7 @@ license-files = ["LICENSE", "NOTICE", "LICENSING.md", "LICENSES/*"]
 authors = [
     { name = "Sam-AEC" },
 ]
-keywords = ["mcp", "model-context-protocol", "revit", "autodesk", "bim", "ifc", "aec", "claude", "codex", "cursor", "ai"]
+keywords = ["mcp", "mcp-server", "model-context-protocol", "revit", "rhino", "grasshopper", "ifc", "speckle", "navisworks", "autodesk", "bim", "openbim", "aec", "claude", "codex", "cursor", "ai"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
