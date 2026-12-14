@@ -286,3 +286,4 @@ github_pat_*
 *.pat
 *token*.txt
 .secrets/
+HANDOVER.md
