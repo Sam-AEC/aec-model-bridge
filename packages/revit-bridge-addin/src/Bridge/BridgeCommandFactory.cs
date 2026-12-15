@@ -5905,6 +5905,7 @@ public static partial class BridgeCommandFactory
                 Categories = categories.Select(c => c.ToString()).ToList(),
                 Params = paramRequests,
                 Include = include,
+                Warnings = doc.GetWarnings().Count,
                 TrackerEpoch = trackerEpoch,
                 TrackerSeq = trackerSeq,
                 LastUsedUtc = DateTime.UtcNow,
@@ -5962,6 +5963,7 @@ public static partial class BridgeCommandFactory
             ["sheets_truncated"] = sheetsTruncated,
         };
         AddSnapshotScopeCounts(counts, paramRequests, trackerEpoch, trackerSeq);
+        counts["warnings"] = doc.GetWarnings().Count;
         AddSnapshotExtrasCounts(counts, include, extras);
         if (incrementalRequested)
         {
@@ -6063,6 +6065,7 @@ public static partial class BridgeCommandFactory
         public string TrackerEpoch = string.Empty;
         public long TrackerSeq;
         public int SkippedHeavy;
+        public int Warnings;
         public readonly Dictionary<long, SnapshotTypeInfo> TypeCache = new Dictionary<long, SnapshotTypeInfo>();
         public DateTime LastUsedUtc;
     }
@@ -6451,6 +6454,7 @@ public static partial class BridgeCommandFactory
             ["views_in_scope"] = captureViews,
         };
         AddSnapshotScopeCounts(counts, session.Params, session.TrackerEpoch, session.TrackerSeq);
+        counts["warnings"] = session.Warnings;
         if (incrementalReason != null)
         {
             counts["incremental"] = false;

@@ -327,7 +327,8 @@ public sealed class PipeBridgeServer
             retained_results = queue.FinishedCount,
             running = running == null
                 ? null
-                : new { request_id = running.RequestId, tool = running.Tool, age_ms = running.ElapsedMs }
+                : new { request_id = running.RequestId, tool = running.Tool, age_ms = running.ElapsedMs },
+            blocked_by_dialog = BridgeServer.DialogInfo()
         });
     }
 
@@ -374,6 +375,7 @@ public sealed class PipeBridgeServer
             request_id = requestId,
             tool,
             elapsed_ms = snapshot?.ElapsedMs ?? 0,
+            blocked_by_dialog = BridgeServer.DialogInfo(),
             message = $"Request {requestId} is still {snapshot?.State ?? "running"} in Revit; fetch it with GET /result/{requestId}"
         });
     }
@@ -390,6 +392,7 @@ public sealed class PipeBridgeServer
             + ",\"state\":" + JsonSerializer.Serialize(snapshot.State)
             + ",\"elapsed_ms\":" + snapshot.ElapsedMs
             + ",\"ttl_seconds\":" + (int)queue.ResultTtl.TotalSeconds
+            + ",\"blocked_by_dialog\":" + JsonSerializer.Serialize(snapshot.IsFinished ? null : BridgeServer.DialogInfo())
             + ",\"response\":" + (snapshot.ResponseJson ?? "null")
             + "}";
         return Reply(200, json);

@@ -5,6 +5,7 @@ from __future__ import annotations
 from importlib import metadata
 from typing import Any
 
+from ..bridge.client import dialog_message
 from ..errors import BridgeError
 from .base import ProviderTool
 
@@ -100,15 +101,25 @@ def get_context(
     command: dict[str, Any] = {}
     supports_context = True
     busy = False
+    still_running: dict[str, Any] = {}
     try:
         command = _call_quick(bridge, "revit.get_context")
         if command.get("status") == "running":
             busy = True
-            command = {}
-            warnings.append(
-                "Revit is busy with another request, so document and view details are unavailable right now. "
-                "Try again when 'running' below is empty."
-            )
+            still_running, command = command, {}
+            dialog = dialog_message(health) or dialog_message(still_running)
+            if dialog:
+                warnings.append(f"{dialog} Document and view details are unavailable until then.")
+            elif health.get("running"):
+                warnings.append(
+                    "Revit is busy with another request, so document and view details are unavailable right now. "
+                    "Try again when 'running' below is empty."
+                )
+            else:
+                warnings.append(
+                    "Revit is not answering requests right now, so document and view details are unavailable. "
+                    "It may be loading a model, running a command or waiting for input. Check the Revit window, then try again."
+                )
     except BridgeError as exc:
         if _NOT_IN_CATALOG not in str(exc):
             raise
@@ -117,6 +128,12 @@ def get_context(
             "The loaded add-in has no revit.get_context command, so it is older than this server. "
             "Rebuild and reinstall the add-in, then restart Revit."
         )
+
+    active_document = health.get("active_document")
+    if "document" in command and command["document"] is None:
+        # Revit answered that nothing is open; /health can still hold the name of a closed model.
+        active_document = None
+        warnings.append("No model is open in Revit. Open one before calling tools that read the model.")
 
     queue = dict(command.get("queue") or {})
     if "queue_depth" in health:
@@ -138,9 +155,10 @@ def get_context(
         "addin_supports_context": supports_context,
         "revit": command.get("revit") or {"version": health.get("revit_version")},
         "document": command.get("document") if command else None,
-        "active_document": health.get("active_document"),
+        "active_document": active_document,
         "queue": queue,
         "busy": busy,
+        "blocked_by_dialog": health.get("blocked_by_dialog"),
         "warnings": warnings,
     }
 

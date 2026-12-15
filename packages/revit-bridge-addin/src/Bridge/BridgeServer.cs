@@ -288,6 +288,7 @@ public class BridgeServer
             request_id = requestId,
             tool,
             elapsed_ms = snapshot?.ElapsedMs ?? 0,
+            blocked_by_dialog = DialogInfo(),
             message = $"Request {requestId} is still {snapshot?.State ?? "running"} in Revit; fetch it with GET /result/{requestId}"
         });
     }
@@ -306,10 +307,18 @@ public class BridgeServer
             + ",\"state\":" + JsonSerializer.Serialize(snapshot.State)
             + ",\"elapsed_ms\":" + snapshot.ElapsedMs
             + ",\"ttl_seconds\":" + (int)_queue.ResultTtl.TotalSeconds
+            + ",\"blocked_by_dialog\":" + JsonSerializer.Serialize(snapshot.IsFinished ? null : DialogInfo())
             + ",\"response\":" + (snapshot.ResponseJson ?? "null")
             + "}";
         RespondRaw(context, 200, json);
         return Task.CompletedTask;
+    }
+
+    /// <summary>{ title } of the modal window that keeps Revit from serving requests, or null (issue 371).</summary>
+    internal static object? DialogInfo()
+    {
+        var dialog = ModalDialogProbe.Find(App.MainWindowHandle);
+        return dialog == null ? null : new { title = dialog.Title };
     }
 
     private void ValidatePayloadPaths(JsonElement element)
@@ -333,6 +342,7 @@ public class BridgeServer
             running = running == null
                 ? null
                 : new { request_id = running.RequestId, tool = running.Tool, age_ms = running.ElapsedMs },
+            blocked_by_dialog = DialogInfo(),
             // Rolling run time (ms on the Revit thread) and response size per tool, last 200 runs each.
             timings = _queue.Timings.ToHealth()
         };

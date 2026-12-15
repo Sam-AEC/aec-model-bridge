@@ -27,6 +27,15 @@ _PLAN_BATCH_EXTRA_WAITS = 4
 PLAN_PREVIEW_COMMAND = "revit.preview_plan_batch"
 
 
+def dialog_message(reply: Any) -> str | None:
+    """Plain-language reason when an add-in reply says a modal dialog blocks Revit, else None."""
+    dialog = reply.get("blocked_by_dialog") if isinstance(reply, dict) else None
+    title = dialog.get("title") if isinstance(dialog, dict) else None
+    if not isinstance(title, str) or not title:
+        return None
+    return f"Revit is waiting for a person: the dialog '{title}' is open. Ask them to answer or close it in Revit."
+
+
 def _soft_wait_from_env() -> float:
     try:
         value = float(os.environ.get("AEC_BRIDGE_SOFT_WAIT_SECONDS", DEFAULT_SOFT_WAIT_SECONDS))
@@ -356,6 +365,13 @@ class BridgeClient:
         for key in ("tool", "elapsed_ms"):
             if key in snapshot:
                 result[key] = snapshot[key]
+        dialog = dialog_message(snapshot)
+        if dialog:
+            result["blocked_by_dialog"] = snapshot["blocked_by_dialog"]
+            result["message"] = (
+                f"{dialog} This request is kept and runs after that. "
+                "Then call revit_get_result with this request_id. Do not send the request again."
+            )
         return result
 
     def _unwrap(self, response: dict[str, Any]) -> dict[str, Any]:
