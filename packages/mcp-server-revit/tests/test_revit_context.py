@@ -193,3 +193,32 @@ def test_registry_wires_the_context_tool_to_the_live_gate(tmp_path, monkeypatch)
     context_provider = registry.lookup_tool_provider("revit_get_context")
     server = asyncio.run(context_provider.execute_tool("revit_get_context", {}))["server"]
     assert server["approval_mode"] == "auto"
+
+
+RUNNING = {"status": "running", "state": "queued", "request_id": "r-1"}
+
+
+def test_context_names_the_dialog_that_blocks_revit(tmp_path):
+    health = {**HEALTH, "blocked_by_dialog": {"title": "Unresolved References"}}
+    result = get_context_report(FakeBridge(dict(RUNNING), health), tmp_path)
+    assert result["blocked_by_dialog"] == {"title": "Unresolved References"}
+    assert "Unresolved References" in result["warnings"][0]
+    assert "'running' below" not in " ".join(result["warnings"])
+
+
+def test_context_does_not_blame_another_request_when_none_is_running(tmp_path):
+    result = get_context_report(FakeBridge(dict(RUNNING), HEALTH), tmp_path)
+    assert result["busy"] is True
+    assert "another request" not in result["warnings"][0]
+    assert "Check the Revit window" in result["warnings"][0]
+
+
+def test_context_does_not_report_a_closed_model_as_active(tmp_path):
+    result = get_context_report(FakeBridge({**CONTEXT, "document": None}, HEALTH), tmp_path)
+    assert result["document"] is None
+    assert result["active_document"] is None
+    assert any("No model is open" in w for w in result["warnings"])
+
+
+def get_context_report(bridge, tmp_path):
+    return asyncio.run(provider(tmp_path, bridge).execute_tool("revit_get_context", {}))

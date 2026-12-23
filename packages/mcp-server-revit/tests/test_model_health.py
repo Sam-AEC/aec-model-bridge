@@ -264,3 +264,21 @@ def test_html_dashboard_partial_banner_and_no_trend(ws):
     res = ModelHealthModule().score(snapshot_id="s1", include_trend=False, html_filename="p.html", workspace=ws)
     page = Path(res["html_file"]).read_text(encoding="utf-8")
     assert "Partial capture." in page and "Trend not requested" in page
+
+
+def test_warnings_of_a_truncated_snapshot_count_against_the_whole_scope():
+    counts = {"warnings": 20, "candidates": 4000, "truncated": True, "categories": []}
+    c = _comp(compute_components(_data([_el(f"e{i}") for i in range(100)], counts=counts)), "warnings")
+    assert c["inputs"]["elements"] == 4000
+    assert c["subscore"] == 75.0
+
+
+def test_warnings_are_left_out_when_the_scope_is_filtered():
+    counts = {"warnings": 20, "candidates": 100, "categories": ["OST_Doors"]}
+    res = compute_components(_data([_el(f"e{i}") for i in range(100)], counts=counts))
+    assert "warnings" in {e["name"] for e in res["excluded"]}
+
+
+def test_score_states_how_much_of_the_formula_was_measured():
+    res = compute_components(_data([_el(f"e{i}", mark="1") for i in range(10)]))
+    assert res["weight_used"] == sum(c["weight"] for c in res["components"]) < 100

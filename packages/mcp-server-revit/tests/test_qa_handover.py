@@ -485,3 +485,16 @@ async def test_runs_through_the_real_module_loader(tmp_path):
     _snap(SimpleNamespace(allowed_directories=[tmp_path]), "s1", [_door("a")])
     res = await provider.execute_tool("qa_handover_build_report", {"snapshot_id": "s1"})
     assert Path(res["markdown_file"]).is_file() and "findings" in res["summary"]
+
+
+def test_a_plan_without_approval_is_not_reported_as_approved(ws):
+    _snap(ws, "s1", [_door("a")])
+    _proof(ws, "p1", [_entry("a")])
+    path = ws.allowed_directories[0] / "proofs" / "p1.json"
+    bundle = json.loads(path.read_text(encoding="utf-8"))
+    bundle.update(approved_by=None, approved_at=None)
+    path.write_text(json.dumps(bundle), encoding="utf-8")
+    result = _build(ws, snapshot_id="s1", plan_ids=["p1"])
+    text = Path(result["json_file"]).with_suffix(".md").read_text(encoding="utf-8")
+    assert "- No approval recorded for this plan" in text
+    assert "Approved" not in text

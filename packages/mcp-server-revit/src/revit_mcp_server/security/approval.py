@@ -649,21 +649,24 @@ class ApprovalGate:
                     plan["rejected_after_approval"] = True
                 if via:
                     plan["rejected_via"] = via
-            fill_proof = False
             if state == "executed":
                 plan["executed_at"] = now
-                # execute_plan writes a richer proof itself; only fill in for direct tool calls.
-                try:
-                    fill_proof = proof_mod.read_proof(self.workspace_dir, plan_id) is None
-                except ValueError:
-                    fill_proof = False
             self.save_plan(plan)
-        if fill_proof:
-            try:
-                self.record_proof(plan)
-            except Exception:
-                logger.exception("Failed to write a proof bundle")
+        if state == "executed":
+            self._fill_missing_proof(plan)
         return plan
+
+    def _fill_missing_proof(self, plan: Dict[str, Any]) -> None:
+        """execute_plan writes a richer proof itself; only fill in for direct tool calls."""
+        try:
+            if proof_mod.read_proof(self.workspace_dir, plan["plan_id"]) is not None:
+                return
+        except ValueError:
+            return
+        try:
+            self.record_proof(plan)
+        except Exception:
+            logger.exception("Failed to write a proof bundle")
 
     def record_proof(self, plan: Dict[str, Any], results: Optional[List[Dict[str, Any]]] = None,
                      outcome: Optional[str] = None) -> Dict[str, Any]:
@@ -986,7 +989,8 @@ class ApprovalGate:
         abandoned by a person) untouched; used when a late result closes an in-flight action.
 
         When no action is left open or running, the plan moves to 'executed' (every
-        action succeeded) or 'partial' (some failed), unless a person rejected it.
+        action succeeded) or 'partial' (some failed), unless a person rejected it. That
+        includes a pending plan whose actions all ran in Auto mode without an approval.
         Expired plans also finish once their running actions settle; unstarted actions stay blocked.
         """
         if not claim:
@@ -1011,15 +1015,17 @@ class ApprovalGate:
             all_done = all(s in DONE_ACTION_STATES for s in states)
             if plan.get("state") == "expired" and "running" not in states:
                 all_done = True
-            if all_done and plan.get("state") in ("approved", "expired"):
-                if all(s == "executed" for s in states):
-                    finished_all = True
-                else:
-                    plan["state"] = "partial"
-                    plan["executed_at"] = datetime.now(timezone.utc).isoformat()
+            # "pending": Auto ran every action of a plan nobody decided on. Close it too, or a
+            # person could still sign an approval for work that already ran.
+            if all_done and plan.get("state") in ("pending", "approved", "expired"):
+                # Closed under this lock: an approval waiting for it must find the plan closed.
+                finished_all = all(s == "executed" for s in states)
+                plan["state"] = "executed" if finished_all else "partial"
+                plan["executed_at"] = datetime.now(timezone.utc).isoformat()
             self.save_plan(plan)
         if finished_all:
-            return self.update_plan_state(plan_id, "executed")
+            self._fill_missing_proof(plan)
+            return plan
         if plan.get("state") == "partial" and all_done:
             try:
                 self.record_proof(plan)
@@ -1132,7 +1138,7 @@ class ApprovalGate:
 
         The actions become 'abandoned' with a reason and time. They are NEVER run again (the
         claim marker stays, and 'abandoned' is not an open state), so at-most-once holds. An
-        approved plan becomes 'partial': its remaining open actions cannot run either, and
+        approved plan, or a pending one that Auto ran, becomes 'partial': its remaining open actions cannot run either, and
         need a new plan that a person approves. Not reachable through any tool call: only
         the command-line tool calls this. Fresh actions (younger than the stale threshold)
         are refused unless ``force``.
@@ -1161,7 +1167,7 @@ class ApprovalGate:
                     action["abandoned_reason"] = reason[:500]
                     action["abandoned_by"] = str(by) if by else local_user()
                     action["abandoned_via"] = "cli"
-            closed = plan.get("state") in ("approved", "expired")
+            closed = plan.get("state") in ("pending", "approved", "expired")
             if closed:
                 plan["state"] = "partial"
                 plan["executed_at"] = now.isoformat()

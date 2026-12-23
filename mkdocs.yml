@@ -136,6 +136,7 @@ nav:
       - Release checklist: release-checklist.md
       - Live verification kit: live-verification-kit.md
       - Live validation (Revit 2024): revit-addin-live-validation-2026-10-14.md
+      - Case study retest (Revit 2026): case-study-retest.md
       - Discussions setup: maintainer/discussions.md
   - ADRs:
       - adr/0001-multi-provider-architecture.md

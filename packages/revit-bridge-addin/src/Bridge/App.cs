@@ -18,6 +18,8 @@ namespace RevitBridge.Bridge
 
         public static string? RevitVersion { get; private set; }
         public static string? ActiveDocumentName { get; private set; }
+        /// <summary>Handle of Revit's main window, for ModalDialogProbe. Zero until startup has run.</summary>
+        public static IntPtr MainWindowHandle { get; private set; }
         public static string? ActiveDocumentGuid { get; private set; }
         public static BridgeServer? Server { get; private set; }
 
@@ -71,6 +73,8 @@ namespace RevitBridge.Bridge
                     Log.Error(ex, "Bridge started, but the panel hub could not be launched");
                 }
 
+                MainWindowHandle = application.MainWindowHandle;
+
                 application.ControlledApplication.DocumentChanged += (sender, args) =>
                 {
                     ActiveDocumentName = args.GetDocument()?.Title;
@@ -78,9 +82,22 @@ namespace RevitBridge.Bridge
                     DocumentDirtyTracker.HandleDocumentChanged(sender, args);
                     ElementLookup.OnDocumentChanged(args);
                 };
+                // DocumentClosed has only an id, and DocumentClosing can still be cancelled: remember the
+                // document when it starts to close and clear the active name once it has really closed.
+                (int Id, string? Title, string? Guid)? closing = null;
                 application.ControlledApplication.DocumentClosing += (sender, args) =>
                 {
+                    closing = (args.DocumentId, args.Document?.Title, args.Document?.CreationGUID.ToString());
                     ElementLookup.OnDocumentClosing(args);
+                };
+                application.ControlledApplication.DocumentClosed += (sender, args) =>
+                {
+                    if (closing is not { } closed || closed.Id != args.DocumentId) return;
+                    closing = null;
+                    if (args.Status != Autodesk.Revit.DB.Events.RevitAPIEventStatus.Succeeded) return;
+                    if (closed.Title != ActiveDocumentName || closed.Guid != ActiveDocumentGuid) return;
+                    ActiveDocumentName = null;
+                    ActiveDocumentGuid = null;
                 };
                 // Incremental snapshots (issue 290) trust the change journal only while it saw every
                 // change. These events load changes that may not raise DocumentChanged, or give the

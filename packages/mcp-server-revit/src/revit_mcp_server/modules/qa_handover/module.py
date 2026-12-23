@@ -373,15 +373,17 @@ def render_markdown(r: Dict[str, Any]) -> str:
                     f"rotation not checked for {c['elements_missing_rotation']})")
         out.append(f"Between snapshots: {c['added']} added, {c['removed']} removed, {modified}.")
     if r["plans"]:
-        out += ["", "## Approved changes", ""]
+        out += ["", "## Changes by plan", ""]
     for p in r["plans"]:
         k = p["checks"]
         changed = (f"{p['changed_total']} recorded parameter changes" if p["changed_total"] is not None else
                    f"total parameter changes unknown ({p['recorded_parameter_changes']} individually recorded)")
         skipped = (str(p["skipped"]) if p["skipped"] is not None else
                    f"unknown ({p['recorded_skipped_or_failed']} recorded)")
+        approval = (f"- Approved by {p['approved_by'] or 'unknown'} at {p['approved_at'] or 'unknown'} ({p['approver_note']})"
+                    if p["approved_by"] or p["approved_at"] else "- No approval recorded for this plan")
         out += [f"### Plan {p['plan_id']}: {p['outcome']}",
-                f"- Approved by {p['approved_by'] or 'unknown'} at {p['approved_at'] or 'unknown'} ({p['approver_note']})",
+                approval,
                 f"- Executed {p['executed_at'] or 'unknown'}; {changed}; {skipped} skipped or failed",
                 f"- Recorded parameter values checked in after snapshot: {k['confirmed']} confirmed, "
                 f"{k['differs']} differ, {k['unknown']} not checked"]

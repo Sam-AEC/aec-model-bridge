@@ -326,6 +326,49 @@ def test_auto_mode_claims_actions_of_an_unapproved_plan_once(tmp_path, auto):
         gate.claim_action(SET, {**_args(), "plan_id": pid})
 
 
+@pytest.mark.parametrize("ok, final", [(True, "executed"), (False, "partial")])
+def test_a_pending_plan_that_auto_ran_completely_can_no_longer_be_decided(tmp_path, ok, final):
+    """Nobody can sign an approval for work that already ran, and the proof names no approver."""
+    gate = ApprovalGate(tmp_path / "ws", "auto")
+    plan = gate.create_plan([{"tool": SET, "arguments": _args(n)} for n in (1, 2)], [{}, {}])
+    pid = plan["plan_id"]
+    gate.finish_action(gate.claim_action(SET, {**_args(1), "plan_id": pid}), ok=True)
+    assert gate.load_plan(pid)["state"] == "pending"  # one action is still open
+    gate.finish_action(gate.claim_action(SET, {**_args(2), "plan_id": pid}), ok=ok)
+    assert gate.load_plan(pid)["state"] == final
+    with pytest.raises(ValueError, match="only a pending plan"):
+        gate.update_plan_state(pid, "approved", via="panel", expected_hash=plan["plan_hash"])
+    with pytest.raises(ValueError, match="only a pending or approved plan"):
+        gate.update_plan_state(pid, "rejected", via="panel")
+    assert not gate.list_pending_plans()
+    proof = gate.load_proof(pid)
+    assert proof["approved_by"] is None and proof["approved_at"] is None
+    assert proof["approver_note"] == "no approval is recorded for this plan"
+
+
+def test_closing_an_auto_run_plan_leaves_no_moment_to_approve_it(tmp_path, monkeypatch):
+    """The first save after the last action already holds the closed state."""
+    gate = ApprovalGate(tmp_path / "ws", "auto")
+    pid = gate.create_plan([{"tool": SET, "arguments": _args()}], [{}])["plan_id"]
+    claim = gate.claim_action(SET, {**_args(), "plan_id": pid})
+    saved = []
+    real = gate.save_plan
+    monkeypatch.setattr(gate, "save_plan", lambda plan: (saved.append(plan["state"]), real(plan)))
+    gate.finish_action(claim, ok=True)
+    assert saved[0] == "executed"
+
+
+def test_recovering_an_auto_run_pending_plan_closes_it(tmp_path):
+    gate = ApprovalGate(tmp_path / "ws", "auto")
+    plan = gate.create_plan([{"tool": SET, "arguments": _args()}], [{}])
+    pid = plan["plan_id"]
+    gate.claim_action(SET, {**_args(), "plan_id": pid})
+    gate.recover_running_actions(pid, "Revit crashed", force=True)
+    assert gate.load_plan(pid)["state"] == "partial"
+    with pytest.raises(ValueError, match="only a pending plan"):
+        gate.update_plan_state(pid, "approved", via="panel", expected_hash=plan["plan_hash"])
+
+
 @pytest.mark.parametrize("auto", ["timed", "configured"])
 def test_auto_mode_still_allows_unplanned_and_unmatched_calls(tmp_path, auto):
     gate = ApprovalGate(tmp_path / "ws", "auto" if auto == "configured" else "ask_first")

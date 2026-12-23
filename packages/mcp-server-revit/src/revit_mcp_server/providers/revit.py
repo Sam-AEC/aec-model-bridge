@@ -2660,7 +2660,7 @@ class RevitProvider(AECProvider):
                         "type": "string",
                         "description": "Filter by category name, e.g. 'Walls', 'Doors' (optional)",
                     },
-                    "level": {"type": "string", "description": "Filter by level name, e.g. 'BG', 'L1' (optional)"},
+                    "level": {"type": "string", "description": "Whole level name as revit_list_levels gives it (optional). An unknown name is refused."},
                     "fields": {
                         "type": "array",
                         "items": {"type": "string"},
@@ -2688,7 +2688,7 @@ class RevitProvider(AECProvider):
                         "properties": {
                             "category": {"type": "string", "description": "Category name, e.g. 'Walls'"},
                             "type_id": {"type": "integer", "description": "Element type ID filter"},
-                            "level": {"type": "string", "description": "Level name filter"},
+                            "level": {"type": "string", "description": "Whole level name; an unknown name is refused"},
                             "parameter_filter": {
                                 "type": "object",
                                 "description": "Only include elements where this parameter equals this value",
