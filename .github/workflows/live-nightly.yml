@@ -21,7 +21,8 @@ concurrency:
 jobs:
   live:
     # Dispatch can pick any branch; only these two may run code on the runner.
-    if: github.repository == 'Sam-AEC/aec-model-bridge' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    # Without the model path variable no runner is set up; a job would only wait in the queue for a day.
+    if: github.repository == 'Sam-AEC/aec-model-bridge' && vars.AEC_NIGHTLY_MODEL_PATH != '' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
     runs-on: [self-hosted, windows, revit-live]
     timeout-minutes: 60
     permissions:

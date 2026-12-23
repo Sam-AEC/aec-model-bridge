@@ -286,3 +286,6 @@ github_pat_*
 *.pat
 *token*.txt
 .secrets/
+
+# Local session notes
+HANDOVER.md

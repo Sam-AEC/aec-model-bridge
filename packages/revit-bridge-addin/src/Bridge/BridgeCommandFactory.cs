@@ -5111,12 +5111,9 @@ public static partial class BridgeCommandFactory
         // Optional level filter
         if (payload.TryGetProperty("level", out var lvlProp) && lvlProp.ValueKind != JsonValueKind.Null)
         {
-            var levelName = lvlProp.GetString();
-            var level = new FilteredElementCollector(doc)
-                .OfClass(typeof(Level)).Cast<Level>()
-                .FirstOrDefault(lv => lv.Name.Equals(levelName, StringComparison.OrdinalIgnoreCase));
-            if (level != null)
-                query = query.Where(e => e.LevelId == level.Id);
+            var levels = new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>().OrderBy(lv => lv.Elevation).ToList();
+            var levelId = levels[LevelFilter.IndexOf(lvlProp.GetString(), levels.Select(lv => lv.Name).ToList())].Id;
+            query = query.Where(e => e.LevelId == levelId);
         }
 
         // Which fields to return (null = default set)
@@ -5184,6 +5181,7 @@ public static partial class BridgeCommandFactory
 
         if (!payload.TryGetProperty("filter", out var filter) || filter.ValueKind != JsonValueKind.Object)
             throw new ArgumentException("Missing or invalid 'filter' object");
+        LevelFilter.CheckBatchKeys(filter.EnumerateObject().Where(p => p.Value.ValueKind != JsonValueKind.Null).Select(p => p.Name));
 
         var collector = new FilteredElementCollector(doc).WhereElementIsNotElementType();
 
@@ -5203,12 +5201,9 @@ public static partial class BridgeCommandFactory
 
         if (filter.TryGetProperty("level", out var lvlProp) && lvlProp.ValueKind != JsonValueKind.Null)
         {
-            var levelName = lvlProp.GetString();
-            var level = new FilteredElementCollector(doc)
-                .OfClass(typeof(Level)).Cast<Level>()
-                .FirstOrDefault(lv => lv.Name.Equals(levelName, StringComparison.OrdinalIgnoreCase));
-            if (level != null)
-                query = query.Where(e => e.LevelId == level.Id);
+            var levels = new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>().OrderBy(lv => lv.Elevation).ToList();
+            var levelId = levels[LevelFilter.IndexOf(lvlProp.GetString(), levels.Select(lv => lv.Name).ToList())].Id;
+            query = query.Where(e => e.LevelId == levelId);
         }
 
         if (filter.TryGetProperty("parameter_filter", out var pf) && pf.ValueKind != JsonValueKind.Null)
@@ -5905,6 +5900,7 @@ public static partial class BridgeCommandFactory
                 Categories = categories.Select(c => c.ToString()).ToList(),
                 Params = paramRequests,
                 Include = include,
+                Warnings = doc.GetWarnings().Count,
                 TrackerEpoch = trackerEpoch,
                 TrackerSeq = trackerSeq,
                 LastUsedUtc = DateTime.UtcNow,
@@ -5962,6 +5958,7 @@ public static partial class BridgeCommandFactory
             ["sheets_truncated"] = sheetsTruncated,
         };
         AddSnapshotScopeCounts(counts, paramRequests, trackerEpoch, trackerSeq);
+        counts["warnings"] = doc.GetWarnings().Count;
         AddSnapshotExtrasCounts(counts, include, extras);
         if (incrementalRequested)
         {
@@ -6063,6 +6060,7 @@ public static partial class BridgeCommandFactory
         public string TrackerEpoch = string.Empty;
         public long TrackerSeq;
         public int SkippedHeavy;
+        public int Warnings;
         public readonly Dictionary<long, SnapshotTypeInfo> TypeCache = new Dictionary<long, SnapshotTypeInfo>();
         public DateTime LastUsedUtc;
     }
@@ -6451,6 +6449,7 @@ public static partial class BridgeCommandFactory
             ["views_in_scope"] = captureViews,
         };
         AddSnapshotScopeCounts(counts, session.Params, session.TrackerEpoch, session.TrackerSeq);
+        counts["warnings"] = session.Warnings;
         if (incrementalReason != null)
         {
             counts["incremental"] = false;

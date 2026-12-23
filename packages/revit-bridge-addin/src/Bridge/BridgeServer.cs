@@ -178,8 +178,7 @@ public class BridgeServer
 
             if (!LegacyMode && path != "/health")
             {
-                var authHeader = context.Request.Headers["Authorization"];
-                if (string.IsNullOrEmpty(authHeader) || authHeader != $"Bearer {SessionToken}")
+                if (!HasToken(context))
                 {
                     Respond(context, 401, new { error = "Unauthorized" });
                     return;
@@ -288,6 +287,7 @@ public class BridgeServer
             request_id = requestId,
             tool,
             elapsed_ms = snapshot?.ElapsedMs ?? 0,
+            blocked_by_dialog = DialogInfo(),
             message = $"Request {requestId} is still {snapshot?.State ?? "running"} in Revit; fetch it with GET /result/{requestId}"
         });
     }
@@ -306,10 +306,24 @@ public class BridgeServer
             + ",\"state\":" + JsonSerializer.Serialize(snapshot.State)
             + ",\"elapsed_ms\":" + snapshot.ElapsedMs
             + ",\"ttl_seconds\":" + (int)_queue.ResultTtl.TotalSeconds
+            + ",\"blocked_by_dialog\":" + JsonSerializer.Serialize(snapshot.IsFinished ? null : DialogInfo())
             + ",\"response\":" + (snapshot.ResponseJson ?? "null")
             + "}";
         RespondRaw(context, 200, json);
         return Task.CompletedTask;
+    }
+
+    private bool HasToken(HttpListenerContext context)
+        => context.Request.Headers["Authorization"] == $"Bearer {SessionToken}";
+
+    /// <summary>
+    /// { title } of the modal window that keeps Revit from serving requests, or null (issue 371). A title can
+    /// hold a file name, so a /health caller without the token only learns that a dialog is open.
+    /// </summary>
+    internal static object? DialogInfo(bool showTitle = true)
+    {
+        var dialog = ModalDialogProbe.Find(App.MainWindowHandle);
+        return dialog == null ? null : new { title = showTitle ? dialog.Title : "(title needs the session token)" };
     }
 
     private void ValidatePayloadPaths(JsonElement element)
@@ -333,6 +347,7 @@ public class BridgeServer
             running = running == null
                 ? null
                 : new { request_id = running.RequestId, tool = running.Tool, age_ms = running.ElapsedMs },
+            blocked_by_dialog = DialogInfo(showTitle: LegacyMode || HasToken(context)),
             // Rolling run time (ms on the Revit thread) and response size per tool, last 200 runs each.
             timings = _queue.Timings.ToHealth()
         };

@@ -11,11 +11,14 @@ Command:
 
 Read-only. The formula is deterministic and uses only inputs that exist in the snapshot.
 An input that is missing is left out and listed under ``excluded``; it is never scored as 0
-or as 100. Score = sum(weight x subscore) / sum(weight) over the components that were used.
+or as 100. Score = sum(weight x subscore) / sum(weight) over the components that were used;
+``weight_used`` (of 100) says how much of the formula that was.
 
 Components (subscore 0 to 100, weight):
   warnings      (25) counts.warnings, if the snapshot records it:
-                     max(0, 100 - 5 x warnings per 1000 elements)
+                     max(0, 100 - 5 x warnings per 1000 elements). The count is for the whole
+                     model, so it is set against every element in scope (counts.candidates), not
+                     only the captured ones; left out for category-filtered and dirty-only captures
   qa_findings   (25) only when a rule_pack is given; rules run in memory:
                      100 x (1 - elements hit by an error or warning rule / elements)
   unplaced_rooms (20) when the snapshot has rooms:
@@ -92,10 +95,16 @@ def compute_components(data: Dict[str, Any], rule_pack: str = "", workspace: Any
 
     # warnings
     w = counts.get("warnings")
-    if isinstance(w, (int, float)) and not isinstance(w, bool) and w >= 0 and elements:
-        per_1000 = 1000.0 * w / len(elements)
+    if w is not None and (counts.get("categories") or counts.get("dirty_only")):
+        skip("warnings", "The warning count is for the whole model, but this snapshot holds only part of its scope "
+             "(category-filtered or dirty-only).")
+    elif isinstance(w, (int, float)) and not isinstance(w, bool) and w >= 0 and elements:
+        candidates = counts.get("candidates")
+        in_scope = candidates if isinstance(candidates, int) and not isinstance(candidates, bool) else 0
+        in_scope = max(in_scope, len(elements))
+        per_1000 = 1000.0 * w / in_scope
         add("warnings", 100 - WARNINGS_PENALTY_PER_1000 * per_1000,
-            {"warnings": int(w), "elements": len(elements), "warnings_per_1000_elements": round(per_1000, 2)})
+            {"warnings": int(w), "elements": in_scope, "warnings_per_1000_elements": round(per_1000, 2)})
     else:
         skip("warnings", "The snapshot does not record a warning count (counts.warnings)." if not elements or w is None
              else "counts.warnings is not a non-negative number.")
@@ -162,7 +171,7 @@ def compute_components(data: Dict[str, Any], rule_pack: str = "", workspace: Any
 
     weight = sum(c["weight"] for c in used)
     score = round(sum(c["weight"] * c["subscore"] for c in used) / weight, 1) if weight else None
-    return {"score": score, "components": used, "excluded": excluded, "partial": partial,
+    return {"score": score, "weight_used": weight, "components": used, "excluded": excluded, "partial": partial,
             "element_count": len(elements)}
 
 
@@ -422,6 +431,9 @@ class ModelHealthModule:
             notes.append("MOCK data: generated sample, not a live Revit model.")
         if current["partial"]:
             notes.append("The snapshot is a partial capture: the score describes the captured elements only.")
+        if current["excluded"] and current["score"] is not None:
+            notes.append(f"This score covers {current['weight_used']} of the {sum(WEIGHTS.values())} weight points. "
+                         "Do not report it as the health of the whole model without naming what was left out.")
         if current["excluded"]:
             notes.append("Inputs missing from this snapshot were left out of the score, not counted as 0: "
                          + ", ".join(e["name"] for e in current["excluded"]) + ".")
@@ -485,6 +497,7 @@ class ModelHealthModule:
             "snapshot_id": data["snapshot_id"],
             "taken_at": data["taken_at"],
             "score": current["score"],
+            "weight_used": current["weight_used"],
             "partial": current["partial"],
             "components": current["components"],
             "excluded": current["excluded"],

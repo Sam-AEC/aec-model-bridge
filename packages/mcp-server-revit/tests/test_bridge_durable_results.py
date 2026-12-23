@@ -232,3 +232,14 @@ def test_family_instance_result_gets_an_element_id():
     placed = {"instance_id": 11, "family": "F", "level": "L1"}
     BridgeClient("http://127.0.0.1:1")._normalize_element_ids(placed)
     assert placed["element_id"] == 11
+
+
+def test_running_result_names_the_dialog_that_blocks_revit():
+    from revit_mcp_server.bridge.client import BridgeClient
+
+    result = BridgeClient._running_result("r-1", {"state": "queued", "blocked_by_dialog": {"title": "Save As"}})
+    assert result["blocked_by_dialog"] == {"title": "Save As"}
+    assert "Save As" in result["message"] and "Revit is still working" not in result["message"]
+    assert result["status"] == "running"
+    plain = BridgeClient._running_result("r-1", {"state": "queued", "blocked_by_dialog": None})
+    assert "blocked_by_dialog" not in plain
