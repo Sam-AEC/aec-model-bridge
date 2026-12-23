@@ -4,6 +4,7 @@
 
 ## 1.6.5 - 2026-12-23
 
+- No tools were added or removed. Tool count is now 331.
 - CI: the nightly live Revit job is skipped when `AEC_NIGHTLY_MODEL_PATH` is not set, instead of waiting in the queue for a runner that does not exist.
 - Approval gate: a pending plan whose actions all ran in Auto mode is now closed as executed or partial. Before, it stayed pending, so a person could still approve or reject work that had already run. No action could run twice. A proof bundle without an approval now says that no approval is recorded.
 - Abandoning a stuck action of such a plan (`recover`) closes the plan as well, and the QA hand-over report says "No approval recorded" instead of listing that work under approved changes.
