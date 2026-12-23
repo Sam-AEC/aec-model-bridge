@@ -1,6 +1,6 @@
 [project]
 name = "aec-model-bridge"
-version = "1.6.4"
+version = "1.6.5"
 description = "MCP server for BIM: Revit, Rhino, Grasshopper, IFC, Speckle. 300+ tools, changes human-approved."
 readme = "README.md"
 requires-python = ">=3.11"

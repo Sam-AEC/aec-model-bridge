@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 1.6.5 - 2026-12-23
+
+- CI: the nightly live Revit job is skipped when `AEC_NIGHTLY_MODEL_PATH` is not set, instead of waiting in the queue for a runner that does not exist.
+- Approval gate: a pending plan whose actions all ran in Auto mode is now closed as executed or partial. Before, it stayed pending, so a person could still approve or reject work that had already run. No action could run twice. A proof bundle without an approval now says that no approval is recorded.
+- Abandoning a stuck action of such a plan (`recover`) closes the plan as well, and the QA hand-over report says "No approval recorded" instead of listing that work under approved changes.
+- Add-in and server: when a modal dialog keeps Revit from serving requests, `/health`, `revit_get_result`, `revit_get_context` and every call that returns `running` now name it in `blocked_by_dialog`, and the message asks the person to close it. UNVERIFIED on a live Revit. Fixes #371.
+- `revit_get_context` no longer reports a closed model as the active document, and no longer blames another request when none is running.
+- Snapshots record the model's warning count, so `model_health_score` counts it. Warnings are set against every element in scope, not only the captured ones. The score now returns `weight_used` and a note that says how much of the formula was measured. UNVERIFIED on a live Revit.
+- `/health` gives the title of a blocking dialog only to a caller with the session token, because a title can hold a file name. Other callers see that a dialog is open.
+- Panel hub: `/execute` answers 400 with a plain error for a malformed plan_id (for example `get_proof_bundle` without one) instead of 500.
+- Gate property test: the Auto-mode model now expects a direct call that repeats an already-run plan action to be refused (an action runs at most once in every mode, issue #314); the gate itself is unchanged.
+- README, registry descriptions, `llms.txt` and the docs index now present the product as one MCP server for Revit, Rhino and Grasshopper, IFC and Speckle. The README is shorter (about 325 lines, was 500): a "Supported software" table sits near the top, and source-install, client-configuration and undo detail is linked from `docs/install.md`, `docs/proof-and-revert.md` and ADR 0008 instead of repeated. The 16 translated READMEs follow the same structure. No behaviour change.
+- Security: `docutils` in the hash-pinned publish tooling goes from 0.23 to 0.23.1 (TeX injection through image URIs, XSS through image alt text). Release tooling only; the Python package does not install it.
+- Security: VS Code extension development lockfile: `vite` 8.3.7, `semver` 7.8.6 and `parse5` 8.1.1 (GHSA-p4f5-76q4-ffq7, GHSA-rfgr-cjwv-66j6, GHSA-wp8c-jm64-5g84).
+
 ## 1.6.4 - 2026-12-05
 
 - Security: the Rhino bridge (3004) and the Power BI external tool (3006) now listen on 127.0.0.1 only, send no CORS header, refuse a non-loopback Origin (403) and require `Authorization: Bearer <token>` on every request except `GET /health` (401 otherwise, also when no token file exists). The token is the per-user panel token (`%LOCALAPPDATA%\AECModelBridge\panel-hub.token`, `MCP_PANEL_TOKEN_FILE` overrides); the Rhino and Power BI providers send it. UNVERIFIED live: listener changes are build-checked only.
