@@ -986,7 +986,8 @@ class ApprovalGate:
         abandoned by a person) untouched; used when a late result closes an in-flight action.
 
         When no action is left open or running, the plan moves to 'executed' (every
-        action succeeded) or 'partial' (some failed), unless a person rejected it.
+        action succeeded) or 'partial' (some failed), unless a person rejected it. That
+        includes a pending plan whose actions all ran in Auto mode without an approval.
         Expired plans also finish once their running actions settle; unstarted actions stay blocked.
         """
         if not claim:
@@ -1011,7 +1012,9 @@ class ApprovalGate:
             all_done = all(s in DONE_ACTION_STATES for s in states)
             if plan.get("state") == "expired" and "running" not in states:
                 all_done = True
-            if all_done and plan.get("state") in ("approved", "expired"):
+            # "pending": Auto ran every action of a plan nobody decided on. Close it too, or a
+            # person could still sign an approval for work that already ran.
+            if all_done and plan.get("state") in ("pending", "approved", "expired"):
                 if all(s == "executed" for s in states):
                     finished_all = True
                 else:

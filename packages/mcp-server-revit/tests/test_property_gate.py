@@ -202,7 +202,9 @@ class GateMachine(RuleBasedStateMachine):
 
     def _consume(self, p: ModelPlan, action_id: str) -> None:
         p.consumed.add(action_id)
-        if len(p.consumed) == len(p.actions):
+        # The gate closes a plan on what its file holds; the "drop_action" tamper shortens that list.
+        on_disk = json.loads(self._plan_file(p.plan_id).read_text())["actions"]
+        if all(a["action_id"] in p.consumed for a in on_disk):
             p.state = "done"
 
     def _plan_file(self, plan_id: str) -> Path:

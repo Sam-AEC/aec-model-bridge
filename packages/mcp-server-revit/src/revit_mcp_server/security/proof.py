@@ -481,7 +481,9 @@ def build_proof(
         "approved_by": plan.get("approved_by"),
         "approver_note": "OS account running the approving panel hub or command-line tool "
                          f"(approved via {plan.get('approved_via') or 'unknown'}); not an authenticated identity"
-        if plan.get("approved_by") else "approver identity was not recorded",
+        if plan.get("approved_by") else (
+            "approver identity was not recorded" if plan.get("approved_at")
+            else "no approval is recorded for this plan"),
         "document": document,
         "binding": plan.get("binding"),
         "plan_hash": plan_content_hash(plan),

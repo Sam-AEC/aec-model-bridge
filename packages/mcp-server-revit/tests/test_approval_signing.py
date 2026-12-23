@@ -326,6 +326,26 @@ def test_auto_mode_claims_actions_of_an_unapproved_plan_once(tmp_path, auto):
         gate.claim_action(SET, {**_args(), "plan_id": pid})
 
 
+@pytest.mark.parametrize("ok, final", [(True, "executed"), (False, "partial")])
+def test_a_pending_plan_that_auto_ran_completely_can_no_longer_be_decided(tmp_path, ok, final):
+    """Nobody can sign an approval for work that already ran, and the proof names no approver."""
+    gate = ApprovalGate(tmp_path / "ws", "auto")
+    plan = gate.create_plan([{"tool": SET, "arguments": _args(n)} for n in (1, 2)], [{}, {}])
+    pid = plan["plan_id"]
+    gate.finish_action(gate.claim_action(SET, {**_args(1), "plan_id": pid}), ok=True)
+    assert gate.load_plan(pid)["state"] == "pending"  # one action is still open
+    gate.finish_action(gate.claim_action(SET, {**_args(2), "plan_id": pid}), ok=ok)
+    assert gate.load_plan(pid)["state"] == final
+    with pytest.raises(ValueError, match="only a pending plan"):
+        gate.update_plan_state(pid, "approved", via="panel", expected_hash=plan["plan_hash"])
+    with pytest.raises(ValueError, match="only a pending or approved plan"):
+        gate.update_plan_state(pid, "rejected", via="panel")
+    assert not gate.list_pending_plans()
+    proof = gate.load_proof(pid)
+    assert proof["approved_by"] is None and proof["approved_at"] is None
+    assert proof["approver_note"] == "no approval is recorded for this plan"
+
+
 @pytest.mark.parametrize("auto", ["timed", "configured"])
 def test_auto_mode_still_allows_unplanned_and_unmatched_calls(tmp_path, auto):
     gate = ApprovalGate(tmp_path / "ws", "auto" if auto == "configured" else "ask_first")
