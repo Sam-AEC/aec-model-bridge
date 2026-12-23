@@ -1,0 +1,1 @@
+- CI: the nightly live Revit job is skipped when `AEC_NIGHTLY_MODEL_PATH` is not set, instead of waiting in the queue for a runner that does not exist.
