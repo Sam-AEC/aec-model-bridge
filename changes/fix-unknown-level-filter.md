@@ -1,1 +1,0 @@
-- `revit_get_elements_by_type` and `revit_batch_set_parameters_by_filter` refuse a level name that does not exist and list the levels of the model. Before, the level filter was skipped: a read returned the whole category, and a batch write would have changed it.

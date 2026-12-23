@@ -39,6 +39,14 @@ public class LevelFilterTests
     }
 
     [Fact]
+    public void A_batch_write_needs_at_least_one_known_filter_key()
+    {
+        LevelFilter.CheckBatchKeys(new[] { "category", "level" });
+        Assert.Contains("every element", Assert.Throws<ArgumentException>(() => LevelFilter.CheckBatchKeys(new string[0])).Message);
+        Assert.Contains("'levels'", Assert.Throws<ArgumentException>(() => LevelFilter.CheckBatchKeys(new[] { "category", "levels" })).Message);
+    }
+
+    [Fact]
     public void No_command_skips_the_filter_when_the_level_is_unknown()
     {
         var root = typeof(LevelFilterTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == "RepoRoot").Value!;

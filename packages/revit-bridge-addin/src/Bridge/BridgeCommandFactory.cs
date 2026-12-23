@@ -5181,6 +5181,7 @@ public static partial class BridgeCommandFactory
 
         if (!payload.TryGetProperty("filter", out var filter) || filter.ValueKind != JsonValueKind.Object)
             throw new ArgumentException("Missing or invalid 'filter' object");
+        LevelFilter.CheckBatchKeys(filter.EnumerateObject().Where(p => p.Value.ValueKind != JsonValueKind.Null).Select(p => p.Name));
 
         var collector = new FilteredElementCollector(doc).WhereElementIsNotElementType();
 

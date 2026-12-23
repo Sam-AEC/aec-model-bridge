@@ -5,6 +5,8 @@
 ## 1.6.5 - 2026-12-23
 
 - No tools were added or removed. Tool count is now 331.
+- `revit_get_elements_by_type` and `revit_batch_set_parameters_by_filter` refuse a level name that does not exist and list the levels of the model. Before, the level filter was skipped: a read returned the whole category, and a batch write would have changed it.
+- `revit_batch_set_parameters_by_filter` refuses an empty filter and an unknown filter key. Before, both selected more elements than asked, up to every element in the model.
 - CI: the nightly live Revit job is skipped when `AEC_NIGHTLY_MODEL_PATH` is not set, instead of waiting in the queue for a runner that does not exist.
 - Approval gate: a pending plan whose actions all ran in Auto mode is now closed as executed or partial. Before, it stayed pending, so a person could still approve or reject work that had already run. No action could run twice. A proof bundle without an approval now says that no approval is recorded.
 - Abandoning a stuck action of such a plan (`recover`) closes the plan as well, and the QA hand-over report says "No approval recorded" instead of listing that work under approved changes.
