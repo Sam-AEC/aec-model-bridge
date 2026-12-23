@@ -1,0 +1,2 @@
+- Security: `docutils` in the hash-pinned publish tooling goes from 0.23 to 0.23.1 (TeX injection through image URIs, XSS through image alt text). Release tooling only; the Python package does not install it.
+- Security: VS Code extension development lockfile: `vite` 8.3.7, `semver` 7.8.6 and `parse5` 8.1.1 (GHSA-p4f5-76q4-ffq7, GHSA-rfgr-cjwv-66j6, GHSA-wp8c-jm64-5g84).
