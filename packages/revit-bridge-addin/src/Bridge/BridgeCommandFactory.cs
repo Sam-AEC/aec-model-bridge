@@ -5111,12 +5111,9 @@ public static partial class BridgeCommandFactory
         // Optional level filter
         if (payload.TryGetProperty("level", out var lvlProp) && lvlProp.ValueKind != JsonValueKind.Null)
         {
-            var levelName = lvlProp.GetString();
-            var level = new FilteredElementCollector(doc)
-                .OfClass(typeof(Level)).Cast<Level>()
-                .FirstOrDefault(lv => lv.Name.Equals(levelName, StringComparison.OrdinalIgnoreCase));
-            if (level != null)
-                query = query.Where(e => e.LevelId == level.Id);
+            var levels = new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>().OrderBy(lv => lv.Elevation).ToList();
+            var levelId = levels[LevelFilter.IndexOf(lvlProp.GetString(), levels.Select(lv => lv.Name).ToList())].Id;
+            query = query.Where(e => e.LevelId == levelId);
         }
 
         // Which fields to return (null = default set)
@@ -5203,12 +5200,9 @@ public static partial class BridgeCommandFactory
 
         if (filter.TryGetProperty("level", out var lvlProp) && lvlProp.ValueKind != JsonValueKind.Null)
         {
-            var levelName = lvlProp.GetString();
-            var level = new FilteredElementCollector(doc)
-                .OfClass(typeof(Level)).Cast<Level>()
-                .FirstOrDefault(lv => lv.Name.Equals(levelName, StringComparison.OrdinalIgnoreCase));
-            if (level != null)
-                query = query.Where(e => e.LevelId == level.Id);
+            var levels = new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>().OrderBy(lv => lv.Elevation).ToList();
+            var levelId = levels[LevelFilter.IndexOf(lvlProp.GetString(), levels.Select(lv => lv.Name).ToList())].Id;
+            query = query.Where(e => e.LevelId == levelId);
         }
 
         if (filter.TryGetProperty("parameter_filter", out var pf) && pf.ValueKind != JsonValueKind.Null)

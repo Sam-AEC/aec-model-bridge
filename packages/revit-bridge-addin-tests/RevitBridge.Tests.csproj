@@ -34,6 +34,7 @@
   <ItemGroup>
     <Compile Include="..\revit-bridge-addin\src\Bridge\CommandQueue.cs" Link="Linked\CommandQueue.cs" />
     <Compile Include="..\revit-bridge-addin\src\Bridge\ReadModeRules.cs" Link="Linked\ReadModeRules.cs" />
+    <Compile Include="..\revit-bridge-addin\src\Bridge\LevelFilter.cs" Link="Linked\LevelFilter.cs" />
     <Compile Include="..\revit-bridge-addin\src\Bridge\PayloadPathValidator.cs" Link="Linked\PayloadPathValidator.cs" />
     <Compile Include="..\revit-bridge-addin\src\Bridge\PayloadJson.cs" Link="Linked\PayloadJson.cs" />
     <Compile Include="..\revit-bridge-addin\src\Bridge\BridgeFailureText.cs" Link="Linked\BridgeFailureText.cs" />
