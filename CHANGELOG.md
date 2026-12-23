@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Security: `ujson` (used only through `specklepy`) goes from 5.13.0 to 6.1.0 in `uv.lock` and the Docker requirements (GHSA-8g3h-c45c-7pg3, memory leak, low).
+
 ## 1.6.5 - 2026-12-23
 
 - No tools were added or removed. Tool count is now 331.
