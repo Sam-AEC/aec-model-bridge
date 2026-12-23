@@ -1,3 +1,4 @@
 - Add-in and server: when a modal dialog keeps Revit from serving requests, `/health`, `revit_get_result`, `revit_get_context` and every call that returns `running` now name it in `blocked_by_dialog`, and the message asks the person to close it. UNVERIFIED on a live Revit. Fixes #371.
 - `revit_get_context` no longer reports a closed model as the active document, and no longer blames another request when none is running.
 - Snapshots record the model's warning count, so `model_health_score` counts it. Warnings are set against every element in scope, not only the captured ones. The score now returns `weight_used` and a note that says how much of the formula was measured. UNVERIFIED on a live Revit.
+- `/health` gives the title of a blocking dialog only to a caller with the session token, because a title can hold a file name. Other callers see that a dialog is open.

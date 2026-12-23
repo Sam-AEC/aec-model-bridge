@@ -178,8 +178,7 @@ public class BridgeServer
 
             if (!LegacyMode && path != "/health")
             {
-                var authHeader = context.Request.Headers["Authorization"];
-                if (string.IsNullOrEmpty(authHeader) || authHeader != $"Bearer {SessionToken}")
+                if (!HasToken(context))
                 {
                     Respond(context, 401, new { error = "Unauthorized" });
                     return;
@@ -314,11 +313,17 @@ public class BridgeServer
         return Task.CompletedTask;
     }
 
-    /// <summary>{ title } of the modal window that keeps Revit from serving requests, or null (issue 371).</summary>
-    internal static object? DialogInfo()
+    private bool HasToken(HttpListenerContext context)
+        => context.Request.Headers["Authorization"] == $"Bearer {SessionToken}";
+
+    /// <summary>
+    /// { title } of the modal window that keeps Revit from serving requests, or null (issue 371). A title can
+    /// hold a file name, so a /health caller without the token only learns that a dialog is open.
+    /// </summary>
+    internal static object? DialogInfo(bool showTitle = true)
     {
         var dialog = ModalDialogProbe.Find(App.MainWindowHandle);
-        return dialog == null ? null : new { title = dialog.Title };
+        return dialog == null ? null : new { title = showTitle ? dialog.Title : "(title needs the session token)" };
     }
 
     private void ValidatePayloadPaths(JsonElement element)
@@ -342,7 +347,7 @@ public class BridgeServer
             running = running == null
                 ? null
                 : new { request_id = running.RequestId, tool = running.Tool, age_ms = running.ElapsedMs },
-            blocked_by_dialog = DialogInfo(),
+            blocked_by_dialog = DialogInfo(showTitle: LegacyMode || HasToken(context)),
             // Rolling run time (ms on the Revit thread) and response size per tool, last 200 runs each.
             timings = _queue.Timings.ToHealth()
         };
